@@ -7,8 +7,12 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.head_ref }}
 
       - name: Set up JDK 25
         uses: actions/setup-java@v5
@@ -17,8 +21,21 @@ jobs:
           distribution: temurin
           cache: maven
 
+      - name: Apply formatting
+        run: ./mvnw spotless:apply -B
+
+      - name: Commit formatting
+        # Pull requests de forks não recebem permissão de escrita; a formatação fica só na execução.
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          if git diff --quiet; then
+            echo "Nenhuma mudança de formatação."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "style: aplica spotless:apply"
+          git push origin HEAD:"${{ github.head_ref }}"
+
       - name: Run tests
         run: ./mvnw test -B
-
-      - name: Check formatting
-        run: ./mvnw spotless:check -B
