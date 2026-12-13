@@ -589,10 +589,11 @@ class AlterarOcorrenciaSerieResourceTest {
             alteracao(versao, SOMENTE_ESTA, MENSAL_DIA_10, "PLANEJADA", "2025-12-31", "80"))
         .statusCode(422)
         .body("type", equalTo("urn:economize:problem:DATA_FINANCEIRA_ANTERIOR_SALDO_INICIAL"));
+    var dataFutura = LocalDate.now().plusMonths(1).toString();
     alterar(
             token,
             chave,
-            alteracao(versao, SOMENTE_ESTA, MENSAL_DIA_10, "EFETIVADA", "2026-12-01", "80"))
+            alteracao(versao, SOMENTE_ESTA, MENSAL_DIA_10, "EFETIVADA", dataFutura, "80"))
         .statusCode(422)
         .body("type", equalTo("urn:economize:problem:DATA_FINANCEIRA_FUTURA"));
 
@@ -603,7 +604,7 @@ class AlterarOcorrenciaSerieResourceTest {
         .body(
             "itens.find { it.dataFinanceira == '2026-10-10' }.origem",
             equalTo("TRANSACAO_RECORRENTE"))
-        .body("itens.findAll { it.dataFinanceira == '2026-12-01' }", empty());
+        .body("itens.findAll { it.dataFinanceira == '" + dataFutura + "' }", empty());
   }
 
   @Test
