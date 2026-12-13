@@ -10,8 +10,8 @@ import java.net.URI;
 import org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException;
 
 /**
- * Endpoint que excede {@code TIMEOUT_REQUISICAO_MS} responde 504 TIMEOUT, sem dados financeiros,
- * em vez de deixar a requisição sem limite de tempo.
+ * Endpoint que excede {@code TIMEOUT_REQUISICAO_MS} responde 504 TIMEOUT, sem dados financeiros, em
+ * vez de deixar a requisição sem limite de tempo.
  */
 @Provider
 public class TimeoutMapper implements ExceptionMapper<TimeoutException> {
