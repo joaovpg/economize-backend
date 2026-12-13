@@ -9,6 +9,7 @@ import com.joaovpg.economize.categoria.http.dto.response.CategoriaResponse;
 import com.joaovpg.economize.shared.http.erro.LogHttpErrors;
 import java.util.List;
 import java.util.UUID;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jboss.resteasy.reactive.RestResponse;
 
@@ -34,6 +35,7 @@ public class CategoriaResource implements CategoriaResourceApi {
   }
 
   @Override
+  @Timeout
   public RestResponse<CategoriaResponse> cadastrar(CadastrarCategoriaRequest request) {
     var comando = mapper.toCommand(usuarioId(), request);
     var resultado = cadastrarCategoria.executar(comando);
@@ -43,6 +45,7 @@ public class CategoriaResource implements CategoriaResourceApi {
   }
 
   @Override
+  @Timeout
   public CategoriaResponse editar(UUID categoriaId, EditarCategoriaRequest request) {
     var comando = mapper.toCommand(usuarioId(), categoriaId, request);
     var resultado = editarCategoria.executar(comando);
@@ -50,6 +53,7 @@ public class CategoriaResource implements CategoriaResourceApi {
   }
 
   @Override
+  @Timeout
   public List<CategoriaResponse> listar(Boolean ativo) {
     var resultado = listarCategorias.executar(usuarioId(), ativo);
     return mapper.toResponse(resultado);

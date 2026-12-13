@@ -11,6 +11,7 @@ import com.joaovpg.economize.transferencia.http.dto.response.TransferenciaRespon
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.UriInfo;
 import java.util.UUID;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jboss.resteasy.reactive.RestResponse;
 
@@ -38,6 +39,7 @@ public class TransferenciaResource implements TransferenciaResourceApi {
   }
 
   @Override
+  @Timeout
   public RestResponse<TransferenciaResponse> criar(CriarTransferenciaRequest request) {
     var resultado = criarTransferencia.executar(mapper.toCommand(usuarioId(), request));
     var location =
@@ -49,12 +51,14 @@ public class TransferenciaResource implements TransferenciaResourceApi {
   }
 
   @Override
+  @Timeout
   public TransferenciaResponse alterar(UUID id, AlterarTransferenciaRequest request) {
     var resultado = alterarTransferencia.executar(id, mapper.toCommand(usuarioId(), request));
     return mapper.toResponse(resultado);
   }
 
   @Override
+  @Timeout
   public RestResponse<Void> excluir(UUID id, String versaoEdicao) {
     if (versaoEdicao == null || versaoEdicao.isBlank()) {
       throw new ValidacaoException("versaoEdicao", "Versao de edicao obrigatoria para excluir");
