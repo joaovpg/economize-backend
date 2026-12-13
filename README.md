@@ -101,7 +101,7 @@ Windows PowerShell:
 Copy-Item .env.example .env
 ```
 
-O `.env.example` é intencionalmente neutro e não contém nomes nem valores de variáveis. Preencha o `.env` local conforme a configuração abaixo:
+O `.env.example` é intencionalmente neutro: lista apenas os nomes das variáveis, com valores vazios. Preencha o `.env` local conforme a configuração abaixo:
 
 | Variável | Valor local |
 | --- | --- |
@@ -259,6 +259,7 @@ Nos profiles `dev` e `prod`, configure o datasource pelas variáveis abaixo. O p
 | `COOKIE_SAME_SITE` | Política SameSite dos cookies de sessão e CSRF | `Lax` localmente; `None` na homologação; `Strict` quando frontend e API forem same-site |
 | `COOKIE_SECURE` | Exige HTTPS nos cookies | `true` na homologação e produção |
 | `CORS_ORIGINS` | Origens explícitas autorizadas pelo CORS | `http://localhost:3000` |
+| `TIMEOUT_REQUISICAO_MS` | Tempo máximo de processamento de cada endpoint, em milissegundos; excedido, a API responde `504` com `urn:economize:problem:TIMEOUT`. Padrão `30000` | `30000` |
 
 O login e o cadastro criam os cookies HttpOnly `economize_token` e legível `economize_csrf`; o JWT não é devolvido no corpo da resposta. A resposta do login também contém o campo `csrfToken`; um frontend cross-origin deve guardar esse valor e repeti-lo no header `X-CSRF-Token` em requisições que alteram dados, sempre usando credenciais (`credentials: 'include'`). O Swagger pode ser autenticado executando o endpoint de login pelo próprio `Try it out`.
 

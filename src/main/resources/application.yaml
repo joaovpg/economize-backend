@@ -10,6 +10,11 @@ quarkus:
       strategy: validate
   jackson:
     fail-on-unknown-properties: true
+  fault-tolerance:
+    global:
+      timeout:
+        # Tempo máximo, em milissegundos, de cada endpoint; excedido, responde 504 TIMEOUT.
+        value: ${TIMEOUT_REQUISICAO_MS:30000}
   smallrye-openapi:
     path: /q/openapi
     store-schema-directory: target/generated-openapi

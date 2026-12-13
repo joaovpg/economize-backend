@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jboss.resteasy.reactive.RestResponse;
 
@@ -60,6 +61,7 @@ public class TransacaoResource implements TransacaoResourceApi {
   }
 
   @Override
+  @Timeout
   public ConsultaTransacoesResponse consultar(
       String inicio, String fim, List<String> contaIds, List<String> categoriaIds) {
     var request =
@@ -93,6 +95,7 @@ public class TransacaoResource implements TransacaoResourceApi {
   }
 
   @Override
+  @Timeout
   public ItemResponse alterar(String chaveEdicao, AlterarTransacaoRequest request) {
     var usuarioId = UUID.fromString(token.getSubject());
     if (IdentidadeEdicaoTransacao.ehChaveDeOcorrencia(chaveEdicao)) {
@@ -111,6 +114,7 @@ public class TransacaoResource implements TransacaoResourceApi {
   }
 
   @Override
+  @Timeout
   public RestResponse<ItemResponse> criar(CriarTransacaoRequest request) {
     var comando = mapper.toCommand(UUID.fromString(token.getSubject()), request);
     var resultado = criarTransacao.executar(comando);
@@ -122,6 +126,7 @@ public class TransacaoResource implements TransacaoResourceApi {
   }
 
   @Override
+  @Timeout
   public RestResponse<Void> excluir(String chaveEdicao, String escopo, String versaoEdicao) {
     var usuarioId = UUID.fromString(token.getSubject());
     if (versaoEdicao == null || versaoEdicao.isBlank()) {

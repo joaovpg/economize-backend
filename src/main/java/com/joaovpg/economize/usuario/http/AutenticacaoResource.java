@@ -7,6 +7,7 @@ import com.joaovpg.economize.usuario.http.dto.request.CadastroRequest;
 import com.joaovpg.economize.usuario.http.dto.request.LoginRequest;
 import com.joaovpg.economize.usuario.http.dto.response.CsrfTokenResponse;
 import com.joaovpg.economize.usuario.http.dto.response.UsuarioResponse;
+import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.jboss.resteasy.reactive.RestResponse;
 
 @LogHttpErrors
@@ -28,6 +29,7 @@ public class AutenticacaoResource implements AutenticacaoResourceApi {
   }
 
   @Override
+  @Timeout
   public RestResponse<UsuarioResponse> cadastrar(CadastroRequest request) {
     var comando = mapper.toCommand(request);
     var resultado = cadastrarUsuario.executar(comando);
@@ -40,6 +42,7 @@ public class AutenticacaoResource implements AutenticacaoResourceApi {
   }
 
   @Override
+  @Timeout
   public RestResponse<CsrfTokenResponse> login(LoginRequest request) {
     var comando = mapper.toCommand(request);
     var resultado = autenticarUsuario.executar(comando);
@@ -52,6 +55,7 @@ public class AutenticacaoResource implements AutenticacaoResourceApi {
   }
 
   @Override
+  @Timeout
   public RestResponse<Void> logout() {
     var cookiesExpirados = cookies.expirar();
     return RestResponse.ResponseBuilder.<Void>noContent()
