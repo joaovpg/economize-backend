@@ -14,6 +14,8 @@ O MVP registra e cataloga movimentacoes financeiras pessoais. Cada registro fina
 | `TB006_TRANSACAO` | Transacao | Receita, despesa, ocorrencia recorrente ou lado de transferencia |
 | `TB007_TRANSFERENCIA` | Transferencia | Operacao logica que vincula uma saida e uma entrada |
 | `TB008_SUPRESSAO_RECORRENCIA` | Supressao de recorrencia | Ausencia intencional de uma ocorrencia virtual |
+| `TB009_ORCAMENTO` | Orcamento | Definicao do limite, quantidade de meses por periodo, mes inicial e nome |
+| `TB010_ORCAMENTO_CATEGORIA` | Associacao de Orcamento | Categorias selecionadas por um Orcamento, sempre do mesmo Usuario |
 
 ## Convencoes fisicas
 
@@ -114,9 +116,21 @@ No MVP, as contas pertencem ao mesmo Usuario, sao diferentes e usam a mesma moed
 
 Transferencias sao criadas, substituidas ou excluidas por contratos proprios de escrita, sempre com valor nominal positivo. Sua leitura ocorre somente na consulta unificada de Transacoes. Cada lado usa o identificador da Transferencia como identificador da operacao, informa origem `TRANSFERENCIA`, Conta contraparte, Categoria nula e impacto financeiro proprio: negativo na origem e positivo no destino. Quando ambos participam do calculo, seus valores se anulam.
 
+## Orcamentos
+
+Um Orcamento define um limite de gasto em `BRL` associado a uma ou mais Categorias do proprio Usuario. Ele armazena somente sua definicao: nome, limite, quantidade de meses por periodo (de 1 a 12), mes inicial no formato `yyyy-MM` (guardado como primeiro dia do mes) e as Categorias. Nomes sao unicos por Usuario sem diferenciar caixa.
+
+Periodos nao sao persistidos nem fechados por rotina. O periodo `k` cobre os meses de `mesInicial + k * mesesPorPeriodo` ate `mesInicial + (k + 1) * mesesPorPeriodo - 1`, com os extremos inclusivos. O Periodo de referencia e o que contem a data atual no fuso do Usuario; se o Orcamento ainda nao comecou, e o primeiro periodo (ADR 0016).
+
+Uma nova associacao exige Categoria ativa do mesmo Usuario; identificadores repetidos sao ignorados. Categoria inexistente, alheia ou inativa responde recurso nao encontrado, como nos filtros de Transacoes.
+
+O consumo de cada Periodo e apurado sob demanda a partir das Transacoes, sem armazenamento: somente despesas das Categorias selecionadas e de suas descendentes entram, separadas em realizado (`EFETIVADA`) e planejado (`PLANEJADA` e ocorrencias virtuais projetadas pelas regras de recorrencia). Receitas e Transferencias nao entram. Listagens apuram todos os Periodos de referencia numa unica leitura.
+
+O historico de Periodos anteriores e consultado por `GET /api/orcamentos/{orcamentoId}/periodos?ate=yyyy-MM&quantidade=N`. Ele devolve o Periodo que contem `ate` e os `N - 1` anteriores, em ordem cronologica, sem Periodos anteriores ao mes inicial; `ate` padrao e o mes atual no fuso do Usuario e `quantidade` padrao e 6, aceita de 1 a 12. Como o consumo nunca e armazenado, editar limite, periodicidade, mes inicial ou Categorias recalcula todo o historico com a definicao atual (ADR 0016).
+
 ## Limites desta entrega
 
-Esta entrega fornece migrations, entidades, repositorios, constraints estruturais, cadastro de usuario, autenticacao JWT, gestao de categorias, gestao de Contas financeiras, o ciclo completo de receitas e despesas simples, a consulta unificada com Saldo de abertura, o motor de recorrencias e parcelamentos com seus contratos unificados de escrita, e a exclusao de transacoes, ocorrencias e transferencias.
+Esta entrega fornece migrations, entidades, repositorios, constraints estruturais, cadastro de usuario, autenticacao JWT, gestao de categorias, gestao de Contas financeiras, o ciclo completo de receitas e despesas simples, a consulta unificada com Saldo de abertura, o motor de recorrencias e parcelamentos com seus contratos unificados de escrita, a exclusao de transacoes, ocorrencias e transferencias, e os Orcamentos com cadastro, edicao, exclusao, consumo do Periodo de referencia e historico de Periodos.
 
 As escritas de series usam `POST /api/transacoes` com `repeticao`, `PUT /api/transacoes/{chaveEdicao}` com `escopo` e `DELETE /api/transacoes/{chaveEdicao}?escopo=`. As rotas antigas `/api/recorrencias` e os escopos `ONLY_THIS` e `THIS_AND_FUTURE` foram removidos, sem alias. Repeticoes com varios dias e dias uteis com feriados nao sao suportadas; o Usuario cria uma serie para cada dia.
 
@@ -125,3 +139,4 @@ Pendencias conhecidas:
 - A nova serie iniciada por `ESTA_E_AS_PROXIMAS` nao guarda vinculo explicito com a ocorrencia cortada. O historico permanece no segmento encerrado do mesmo grupo, quando a modalidade nao muda, e nas ocorrencias realizadas anteriores ao corte. Registrar esse vinculo exige decisao de modelo e migration, porque a constraint `CK006_07` impede origem em registro de serie.
 - O total atual do parcelamento nao e calculado nem exposto, conforme a especificacao.
 - Nao ha, nesta entrega, operacao que afete dois grupos existentes. A ordem deterministica de bloqueio por UUID fica como regra para operacoes futuras desse tipo.
+- Orcamentos ainda nao emitem alertas, nao abatem o consumo com receitas ou estornos (duvida de produto em aberto), nao suportam moedas diferentes de `BRL` e nao fazem rollover de sobra entre Periodos.

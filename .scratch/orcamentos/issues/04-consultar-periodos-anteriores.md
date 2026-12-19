@@ -4,13 +4,13 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] `ConsultarPeriodosOrcamento` retorna o periodo que contem `ate` e os `N - 1` anteriores, em ordem cronologica e sem periodos anteriores ao mes inicial.
-- [ ] `ate` usa por padrao o mes atual no fuso do Usuario; `quantidade` usa 6 por padrao, aceita de 1 a 12, e valores fora disso retornam `400`.
-- [ ] Um `ate` anterior ao mes inicial retorna lista vazia.
-- [ ] Cada periodo traz `mesInicial`, `mesFinal`, `valorLimite`, `realizado`, `planejado`, `consumido`, `disponivel` e `excedido`, apurados em uma unica leitura do intervalo.
-- [ ] Editar Categorias ou periodicidade recalcula o historico retroativamente, e um teste demonstra isso.
-- [ ] Orcamento alheio ou inexistente retorna `404`.
-- [ ] `docs/modelo-financeiro.md` recebe as novas tabelas e uma secao de Orcamentos, `README.md` cita a funcionalidade e `docs/roadmap.md` marca o que foi entregue.
-- [ ] `.\mvnw.cmd verify -B` e aprovado.
+- [x] `ConsultarPeriodosOrcamento` retorna o periodo que contem `ate` e os `N - 1` anteriores, em ordem cronologica e sem periodos anteriores ao mes inicial.
+- [x] `ate` usa por padrao o mes atual no fuso do Usuario; `quantidade` usa 6 por padrao, aceita de 1 a 12, e valores fora disso retornam `400`.
+- [x] Um `ate` anterior ao mes inicial retorna lista vazia.
+- [x] Cada periodo traz `mesInicial`, `mesFinal`, `valorLimite`, `realizado`, `planejado`, `consumido`, `disponivel` e `excedido`, apurados em uma unica leitura do intervalo.
+- [x] Editar Categorias ou periodicidade recalcula o historico retroativamente, e um teste demonstra isso.
+- [x] Orcamento alheio ou inexistente retorna `404`.
+- [x] `docs/modelo-financeiro.md` recebe as novas tabelas e uma secao de Orcamentos, `README.md` cita a funcionalidade e `docs/roadmap.md` marca o que foi entregue.
+- [x] `.\mvnw.cmd verify -B` e aprovado.

@@ -5,7 +5,7 @@
 Backend de um sistema pessoal para registrar e catalogar receitas, despesas, transferências e recorrências financeiras.
 
 > [!IMPORTANT]
-> O projeto está em desenvolvimento. A entrega atual implementa o núcleo de persistência, cadastro e autenticação JWT de usuários, gestão de contas e categorias, transações simples, consultas com saldo de abertura e transferências simples.
+> O projeto está em desenvolvimento. A entrega atual implementa o núcleo de persistência, cadastro e autenticação JWT de usuários, gestão de contas e categorias, transações simples, consultas com saldo de abertura, transferências simples e orçamentos com consumo por período.
 
 ## Estado atual
 
@@ -19,6 +19,7 @@ O repositório contém:
 - gestão autenticada de contas financeiras, categorias e receitas ou despesas simples planejadas e efetivadas, incluindo alteração, transições e exclusão definitiva;
 - consulta mensal unificada de Transações com filtros, impactos assinados, itens de saldo inicial e Saldo de abertura;
 - criação, alteração, efetivação, replanejamento e exclusão atômica de Transferências simples, sem Categoria e exibidas por seus dois lados na consulta unificada;
+- orçamentos por Categoria e período, com cadastro, edição, exclusão, consumo do período de referência (realizado e planejado) e histórico de períodos anteriores, sempre calculados a partir das Transações;
 - infraestrutura REST e OpenAPI configurada, além de dependências planejadas para mapeamentos, integrações e métricas.
 - erros HTTP padronizados como `application/problem+json` segundo a RFC 9457, com tipos `urn:economize:problem:<codigo>` e detalhes de validação em `errors`.
 
@@ -36,6 +37,7 @@ Cada registro financeiro pertence a um único usuário. O domínio atual é divi
 | `recorrencia` | Grupos e segmentos de recorrência |
 | `transacao` | Receitas, despesas e lados de transferências |
 | `transferencia` | Operação que vincula uma saída e uma entrada |
+| `orcamento` | Limites de gasto por Categoria em períodos, com consumo derivado das Transações |
 
 As regras, convenções físicas e limitações desta entrega estão em [`docs/modelo-financeiro.md`](docs/modelo-financeiro.md).
 
