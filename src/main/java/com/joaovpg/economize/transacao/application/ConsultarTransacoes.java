@@ -3,9 +3,6 @@ package com.joaovpg.economize.transacao.application;
 import com.joaovpg.economize.categoria.CategoriaRepository;
 import com.joaovpg.economize.conta.ContaFinanceira;
 import com.joaovpg.economize.conta.ContaFinanceiraRepository;
-import com.joaovpg.economize.recorrencia.SegmentoRecorrencia;
-import com.joaovpg.economize.recorrencia.SegmentoRecorrenciaRepository;
-import com.joaovpg.economize.recorrencia.SupressaoRecorrenciaRepository;
 import com.joaovpg.economize.recorrencia.domain.RepeticaoRecorrencia;
 import com.joaovpg.economize.recorrencia.domain.SerieRecorrencia;
 import com.joaovpg.economize.recorrencia.domain.TipoGrupoRecorrencia;
@@ -46,9 +43,7 @@ public class ConsultarTransacoes {
   private final CategoriaRepository categoriaRepository;
   private final TransacaoRepository transacaoRepository;
   private final TransferenciaRepository transferenciaRepository;
-  private final SegmentoRecorrenciaRepository segmentoRepository;
-  private final SupressaoRecorrenciaRepository supressaoRepository;
-  private final ResolverOcorrenciasRecorrentes resolverOcorrencias;
+  private final ProjetarOcorrenciasRecorrentes projetarOcorrencias;
 
   public ConsultarTransacoes(
       UsuarioRepository usuarioRepository,
@@ -56,17 +51,13 @@ public class ConsultarTransacoes {
       CategoriaRepository categoriaRepository,
       TransacaoRepository transacaoRepository,
       TransferenciaRepository transferenciaRepository,
-      SegmentoRecorrenciaRepository segmentoRepository,
-      SupressaoRecorrenciaRepository supressaoRepository,
-      ResolverOcorrenciasRecorrentes resolverOcorrencias) {
+      ProjetarOcorrenciasRecorrentes projetarOcorrencias) {
     this.usuarioRepository = usuarioRepository;
     this.contaRepository = contaRepository;
     this.categoriaRepository = categoriaRepository;
     this.transacaoRepository = transacaoRepository;
     this.transferenciaRepository = transferenciaRepository;
-    this.segmentoRepository = segmentoRepository;
-    this.supressaoRepository = supressaoRepository;
-    this.resolverOcorrencias = resolverOcorrencias;
+    this.projetarOcorrencias = projetarOcorrencias;
   }
 
   @Transactional(Transactional.TxType.SUPPORTS)
@@ -99,36 +90,13 @@ public class ConsultarTransacoes {
             contaIds,
             categoriaIds);
 
-    var segmentos =
-        segmentoRepository.consultarProjetaveis(
+    var recorrenciasItens =
+        projetarOcorrencias.noPeriodo(
             comando.usuarioId(),
             periodo.primeiroDia(),
             periodo.ultimoDia(),
             contaIds,
             categoriaIds);
-
-    var transacoesRecorrentes =
-        unirTransacoesRecorrentes(
-            transacaoRepository.consultarRecorrentes(
-                comando.usuarioId(),
-                periodo.primeiroDia(),
-                periodo.ultimoDia(),
-                contaIds,
-                categoriaIds),
-            transacaoRepository.consultarRecorrentesDosSegmentos(
-                comando.usuarioId(), idsSegmentos(segmentos)));
-
-    var recorrenciasItens =
-        resolverOcorrencias
-            .resolver(
-                segmentos,
-                transacoesRecorrentes,
-                supressoes(segmentos, comando.usuarioId()),
-                periodo.primeiroDia(),
-                periodo.ultimoDia())
-            .stream()
-            .filter(resultado -> atendeFiltros(resultado, contaIds, categoriaIds))
-            .toList();
     var incluirTransferencias = categoriaIds.isEmpty();
     var transferencias =
         incluirTransferencias
@@ -150,27 +118,10 @@ public class ConsultarTransacoes {
             ? transferenciaRepository.somarImpactoAte(
                 comando.usuarioId(), periodo.dataSaldoAbertura(), contaIds)
             : BigDecimal.ZERO;
-    var segmentosAnteriores =
-        segmentoRepository.consultarProjetaveisAte(
-            comando.usuarioId(), periodo.dataSaldoAbertura(), contaIds, categoriaIds);
-
-    var transacoesRecorrentesAnteriores =
-        unirTransacoesRecorrentes(
-            transacaoRepository.consultarRecorrentesAte(
-                comando.usuarioId(), periodo.dataSaldoAbertura(), contaIds, categoriaIds),
-            transacaoRepository.consultarRecorrentesDosSegmentos(
-                comando.usuarioId(), idsSegmentos(segmentosAnteriores)));
-
     var impactoRecorrenciasAnterior =
-        resolverOcorrencias
-            .resolver(
-                segmentosAnteriores,
-                transacoesRecorrentesAnteriores,
-                supressoes(segmentosAnteriores, comando.usuarioId()),
-                null,
-                periodo.dataSaldoAbertura())
+        projetarOcorrencias
+            .ate(comando.usuarioId(), periodo.dataSaldoAbertura(), contaIds, categoriaIds)
             .stream()
-            .filter(resultado -> atendeFiltros(resultado, contaIds, categoriaIds))
             .map(ResolverOcorrenciasRecorrentes.Resultado::valor)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
@@ -244,46 +195,6 @@ public class ConsultarTransacoes {
                 .add(impactoTransferenciasAnterior)
                 .add(impactoRecorrenciasAnterior)),
         List.copyOf(itens));
-  }
-
-  private List<com.joaovpg.economize.recorrencia.SupressaoRecorrencia> supressoes(
-      List<SegmentoRecorrencia> segmentos, UUID usuarioId) {
-    return supressaoRepository.listarDoUsuarioNosSegmentos(
-        usuarioId,
-        segmentos.stream()
-            .map(SegmentoRecorrencia::getId)
-            .collect(java.util.stream.Collectors.toSet()));
-  }
-
-  private Set<UUID> idsSegmentos(List<SegmentoRecorrencia> segmentos) {
-    return segmentos.stream()
-        .map(SegmentoRecorrencia::getId)
-        .collect(java.util.stream.Collectors.toSet());
-  }
-
-  private List<Transacao> unirTransacoesRecorrentes(
-      List<Transacao> porDataFinanceira, List<Transacao> porSegmento) {
-    var ids = new LinkedHashSet<UUID>();
-    var resultado = new ArrayList<Transacao>();
-    for (var transacao : porDataFinanceira) {
-      if (ids.add(transacao.getId())) {
-        resultado.add(transacao);
-      }
-    }
-    for (var transacao : porSegmento) {
-      if (ids.add(transacao.getId())) {
-        resultado.add(transacao);
-      }
-    }
-    return resultado;
-  }
-
-  private boolean atendeFiltros(
-      ResolverOcorrenciasRecorrentes.Resultado resultado,
-      Set<UUID> contaIds,
-      Set<UUID> categoriaIds) {
-    return (contaIds.isEmpty() || contaIds.contains(resultado.contaId()))
-        && (categoriaIds.isEmpty() || categoriaIds.contains(resultado.categoriaId()));
   }
 
   public static Item itemTransacaoSimples(Transacao transacao) {

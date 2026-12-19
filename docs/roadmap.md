@@ -319,9 +319,11 @@ A ordem abaixo e uma prioridade sugerida, nao uma sequencia estrita. Uma capacid
 
 **Depende de:** MVP concluido, Categorias, consultas de Transacoes e Saldo de abertura.
 
-- Definir limites por Categoria e periodo.
-- Acompanhar realizado e projetado.
-- Alertar consumo dos limites.
+**Estado:** parcialmente entregue. Cadastro, edicao, exclusao, consumo do periodo de referencia e historico de periodos estao implementados; alertas permanecem pendentes.
+
+- [x] Definir limites por Categoria e periodo.
+- [x] Acompanhar realizado e projetado, inclusive no historico de periodos anteriores.
+- [ ] Alertar consumo dos limites.
 
 ### Cartao de credito
 

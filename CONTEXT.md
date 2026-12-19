@@ -44,6 +44,10 @@
 - **Total de parcelas**: quantidade total usada para exibir a numeracao de um Parcelamento no Segmento de recorrencia atual; e exposta como `totalParcelas` e fica nula para Recorrencias comuns.
 - **Total contratado original**: valor por parcela multiplicado pela quantidade total original de um Parcelamento, derivado sob demanda a partir dos dados preservados e nao persistido nesta entrega.
 - **Total atual do parcelamento**: soma derivada das parcelas existentes; nao e calculada nem exposta pelo contrato atual.
+- **Orcamento**: limite de gasto em `BRL` definido pelo Usuario para um objetivo, associado a uma ou mais Categorias e repetido em Periodos do orcamento. Persiste somente sua definicao; periodos e consumo sao derivados (ver ADR 0016).
+- **Periodo do orcamento**: intervalo de 1 a 12 meses civis consecutivos e inclusivos, contado a partir do mes inicial do Orcamento. Nao existe periodo antes do mes inicial, e o fim de um periodo nao fecha nem persiste nada.
+- **Periodo de referencia**: Periodo do orcamento que contem a data atual no fuso do Usuario ou, se o Orcamento ainda nao comecou, o primeiro periodo.
+- **Consumo do orcamento**: soma das despesas de um Periodo do orcamento cujas Categorias sejam as selecionadas ou suas descendentes. Divide-se em realizado (despesas `EFETIVADA`) e planejado (despesas `PLANEJADA` e ocorrencias virtuais). Receitas e Transferencias nao entram. O disponivel e o limite menos o consumo e pode ser negativo.
 
 ## Convencoes de linguagem
 
@@ -52,4 +56,5 @@
 - `Service` nao nomeia um conceito do dominio e nao deve substituir uma intencao especifica.
 - Use `CadastrarCategoria`, `EditarCategoria` e `ListarCategorias` para as intencoes de gestao de categorias.
 - Use `CadastrarConta`, `EditarConta` e `ListarContas` para as intencoes de gestao de Contas financeiras.
+- Use `CadastrarOrcamento`, `EditarOrcamento`, `ExcluirOrcamento`, `ListarOrcamentos` e `ConsultarPeriodosOrcamento` para as intencoes de gestao de Orcamentos. Use "Periodo do orcamento", e nao "ciclo" ou "reset".
 - Escopos publicos sao em portugues: `SOMENTE_ESTA` e `ESTA_E_AS_PROXIMAS`. Nao oferecer aliases em ingles dos escopos antigos (`ONLY_THIS`, `THIS_AND_FUTURE`).
