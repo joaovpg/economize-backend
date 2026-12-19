@@ -37,7 +37,7 @@ import org.jboss.resteasy.reactive.RestResponse;
 @RolesAllowed("usuario")
 public interface OrcamentoResourceApi {
   @POST
-  @Tag(name = "Orcamentos")
+  @Tag(name = "Orçamentos")
   @Operation(
       operationId = "cadastrarOrcamento",
       summary = "Cadastra um orçamento",
@@ -77,7 +77,7 @@ public interface OrcamentoResourceApi {
           CadastrarOrcamentoRequest request);
 
   @GET
-  @Tag(name = "Orcamentos")
+  @Tag(name = "Orçamentos")
   @Operation(
       operationId = "listarOrcamentos",
       summary = "Lista os orçamentos",
@@ -96,7 +96,7 @@ public interface OrcamentoResourceApi {
 
   @GET
   @Path("/{orcamentoId}")
-  @Tag(name = "Orcamentos")
+  @Tag(name = "Orçamentos")
   @Operation(
       operationId = "consultarOrcamento",
       summary = "Consulta um orçamento",
@@ -120,7 +120,7 @@ public interface OrcamentoResourceApi {
 
   @GET
   @Path("/{orcamentoId}/periodos")
-  @Tag(name = "Orcamentos")
+  @Tag(name = "Orçamentos")
   @Operation(
       operationId = "consultarPeriodosOrcamento",
       summary = "Consulta o histórico de períodos de um orçamento",
@@ -184,7 +184,7 @@ public interface OrcamentoResourceApi {
 
   @PUT
   @Path("/{orcamentoId}")
-  @Tag(name = "Orcamentos")
+  @Tag(name = "Orçamentos")
   @Operation(
       operationId = "editarOrcamento",
       summary = "Edita um orçamento",
@@ -228,7 +228,7 @@ public interface OrcamentoResourceApi {
 
   @DELETE
   @Path("/{orcamentoId}")
-  @Tag(name = "Orcamentos")
+  @Tag(name = "Orçamentos")
   @Operation(
       operationId = "excluirOrcamento",
       summary = "Exclui um orçamento",
