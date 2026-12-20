@@ -120,7 +120,7 @@ Transferencias sao criadas, substituidas ou excluidas por contratos proprios de 
 
 Um Orcamento define um limite de gasto em `BRL` associado a uma ou mais Categorias do proprio Usuario. Ele armazena somente sua definicao: nome, limite, quantidade de meses por periodo (de 1 a 12), mes inicial no formato `yyyy-MM` (guardado como primeiro dia do mes) e as Categorias. Nomes sao unicos por Usuario sem diferenciar caixa.
 
-Periodos nao sao persistidos nem fechados por rotina. O periodo `k` cobre os meses de `mesInicial + k * mesesPorPeriodo` ate `mesInicial + (k + 1) * mesesPorPeriodo - 1`, com os extremos inclusivos. O Periodo de referencia e o que contem a data atual no fuso do Usuario; se o Orcamento ainda nao comecou, e o primeiro periodo (ADR 0016).
+Periodos nao sao persistidos nem fechados por rotina. O periodo `k` cobre os meses de `mesInicial + k * mesesPorPeriodo` ate `mesInicial + (k + 1) * mesesPorPeriodo - 1`, com os extremos inclusivos. O Periodo de referencia e o que contem a data atual no fuso do Usuario; se o Orcamento ainda nao comecou, e o primeiro periodo (ADR 0016). A listagem `GET /api/orcamentos?mes=yyyy-MM` usa o mes informado no lugar da data atual.
 
 Uma nova associacao exige Categoria ativa do mesmo Usuario; identificadores repetidos sao ignorados. Categoria inexistente, alheia ou inativa responde recurso nao encontrado, como nos filtros de Transacoes.
 

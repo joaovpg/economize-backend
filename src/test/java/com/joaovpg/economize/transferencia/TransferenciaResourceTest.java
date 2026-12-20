@@ -22,6 +22,7 @@ import io.restassured.response.ValidatableResponse;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,9 @@ import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 class TransferenciaResourceTest {
+  // Mesmo fuso do Usuario de teste: a API valida datas financeiras no fuso do Usuario, e a JVM da
+  // CI roda em UTC. Sem isso, perto da meia-noite UTC a data de "hoje" ja e futura em Sao Paulo.
+  private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private String token;
@@ -54,7 +58,7 @@ class TransferenciaResourceTest {
 
   @Test
   void criaTransferenciaEExibeLadosNaLinhaDoTempo() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     var transferenciaId =
         criarTransferencia("PLANEJADA", data)
             .statusCode(201)
@@ -102,7 +106,7 @@ class TransferenciaResourceTest {
 
   @Test
   void criaComContratoCompletoEInformaLocalDeEdicao() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     var resposta =
         criarComCorpo(token, corpo(contaOrigemId, contaDestinoId, "EFETIVADA", "Reserva", data))
             .statusCode(201)
@@ -122,7 +126,7 @@ class TransferenciaResourceTest {
 
   @Test
   void rejeitaCamposForaDoContratoEAusentesNaCriacaoEnaEdicao() {
-    var criada = criarTransferencia("PLANEJADA", LocalDate.now()).statusCode(201).extract();
+    var criada = criarTransferencia("PLANEJADA", LocalDate.now(FUSO)).statusCode(201).extract();
     var id = UUID.fromString(criada.path("transferenciaId"));
     String versao = criada.path("versaoEdicao");
 
@@ -131,7 +135,7 @@ class TransferenciaResourceTest {
             Map.entry("categoriaId", categoriaId.toString()),
             Map.entry("repeticao", Map.of("frequencia", "MENSAL")),
             Map.entry("parcelamento", Map.of("totalParcelas", 2)))) {
-      var corpo = corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Reserva", LocalDate.now());
+      var corpo = corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Reserva", LocalDate.now(FUSO));
       corpo.put(extra.getKey(), extra.getValue());
       criarComCorpo(token, corpo)
           .statusCode(400)
@@ -142,19 +146,21 @@ class TransferenciaResourceTest {
     }
 
     var semObservacoesNaCriacao =
-        corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Sem observacao", LocalDate.now());
+        corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Sem observacao", LocalDate.now(FUSO));
     semObservacoesNaCriacao.remove("observacoes");
     criarComCorpo(token, semObservacoesNaCriacao).statusCode(201).body("observacoes", nullValue());
 
     var semObservacoesNaEdicao =
         comVersao(
-            corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Reserva", LocalDate.now()), versao);
+            corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Reserva", LocalDate.now(FUSO)),
+            versao);
     semObservacoesNaEdicao.remove("observacoes");
     alterarComCorpo(token, id, semObservacoesNaEdicao)
         .statusCode(400)
         .body("type", equalTo("urn:economize:problem:DADOS_INVALIDOS"));
 
-    var semVersao = corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Reserva", LocalDate.now());
+    var semVersao =
+        corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Reserva", LocalDate.now(FUSO));
     alterarComCorpo(token, id, semVersao)
         .statusCode(400)
         .body("type", equalTo("urn:economize:problem:DADOS_INVALIDOS"));
@@ -172,7 +178,7 @@ class TransferenciaResourceTest {
 
   @Test
   void editaComVersaoEAceitaSomenteAVersaoVigente() {
-    var criada = criarTransferencia("PLANEJADA", LocalDate.now()).statusCode(201).extract();
+    var criada = criarTransferencia("PLANEJADA", LocalDate.now(FUSO)).statusCode(201).extract();
     var id = UUID.fromString(criada.path("transferenciaId"));
     String versaoOriginal = criada.path("versaoEdicao");
 
@@ -181,7 +187,8 @@ class TransferenciaResourceTest {
                 token,
                 id,
                 comVersao(
-                    corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Editada", LocalDate.now()),
+                    corpo(
+                        contaOrigemId, contaDestinoId, "PLANEJADA", "Editada", LocalDate.now(FUSO)),
                     versaoOriginal))
             .statusCode(200)
             .body("transferenciaId", equalTo(id.toString()))
@@ -194,7 +201,7 @@ class TransferenciaResourceTest {
             token,
             id,
             comVersao(
-                corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Obsoleta", LocalDate.now()),
+                corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Obsoleta", LocalDate.now(FUSO)),
                 versaoOriginal))
         .statusCode(409)
         .body("type", equalTo("urn:economize:problem:VERSAO_DESATUALIZADA"));
@@ -203,7 +210,7 @@ class TransferenciaResourceTest {
             token,
             id,
             comVersao(
-                corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Vigente", LocalDate.now()),
+                corpo(contaOrigemId, contaDestinoId, "PLANEJADA", "Vigente", LocalDate.now(FUSO)),
                 versaoNova))
         .statusCode(200)
         .body("descricao", equalTo("Vigente"));
@@ -211,7 +218,7 @@ class TransferenciaResourceTest {
 
   @Test
   void validaContasDeTerceirosInativasEDataSaldoInicial() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     var outroToken = cadastrarUsuario("outra-transferencia-" + UUID.randomUUID() + "@example.com");
     var contaAlheia = cadastrarConta(outroToken, "Conta alheia", "BRL");
     var contaInativa = cadastrarConta(token, "Conta inativa", "BRL");
@@ -269,7 +276,7 @@ class TransferenciaResourceTest {
 
   @Test
   void efetivacaoCorrecaoEReplanejamentoMantemInstanteNosDoisLados() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     var criada = criarTransferencia("PLANEJADA", data).statusCode(201).extract();
     var id = UUID.fromString(criada.path("transferenciaId"));
 
@@ -327,7 +334,7 @@ class TransferenciaResourceTest {
 
   @Test
   void leituraExpoeOperacaoVersaoELadosOpostosSemIdsInternos() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     var criada = criarTransferencia("PLANEJADA", data).statusCode(201).extract();
     var id = UUID.fromString(criada.path("transferenciaId"));
     String versao = criada.path("versaoEdicao");
@@ -352,7 +359,7 @@ class TransferenciaResourceTest {
 
   @Test
   void falhaNaEdicaoNaoAlteraNenhumDosLados() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     var criada = criarTransferencia("PLANEJADA", data).statusCode(201).extract();
     var id = UUID.fromString(criada.path("transferenciaId"));
     String versao = criada.path("versaoEdicao");
@@ -384,7 +391,7 @@ class TransferenciaResourceTest {
 
   @Test
   void duasEdicoesComMesmaVersaoTerminamUmaComSucessoEOutraEmConflito() throws Exception {
-    var criada = criarTransferencia("PLANEJADA", LocalDate.now()).statusCode(201).extract();
+    var criada = criarTransferencia("PLANEJADA", LocalDate.now(FUSO)).statusCode(201).extract();
     var id = UUID.fromString(criada.path("transferenciaId"));
     String versao = criada.path("versaoEdicao");
 
@@ -404,7 +411,7 @@ class TransferenciaResourceTest {
                               contaDestinoId,
                               "PLANEJADA",
                               descricao,
-                              LocalDate.now()),
+                              LocalDate.now(FUSO)),
                           versao))
                   .extract()
                   .statusCode();
@@ -422,7 +429,7 @@ class TransferenciaResourceTest {
 
   @Test
   void protegeRegrasEIsolamento() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     criarTransferenciaComContas(contaOrigemId, contaOrigemId, "PLANEJADA", data)
         .statusCode(422)
         .body("type", equalTo("urn:economize:problem:CONTAS_TRANSFERENCIA_IGUAIS"));
@@ -449,7 +456,7 @@ class TransferenciaResourceTest {
 
   @Test
   void excluirTransferenciaComVersaoObsoletaRespondeConflitoSemApagar() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     var criada = criarTransferencia("PLANEJADA", data).statusCode(201).extract();
     var transferenciaId = UUID.fromString(criada.path("transferenciaId"));
     String versaoOriginal = criada.path("versaoEdicao");
@@ -496,7 +503,7 @@ class TransferenciaResourceTest {
 
   @Test
   void permiteManutencaoComContaInativaEExcluiOsDoisLados() {
-    var data = LocalDate.now();
+    var data = LocalDate.now(FUSO);
     var criada = criarTransferencia("PLANEJADA", data).statusCode(201).extract();
     var transferenciaId = UUID.fromString(criada.path("transferenciaId"));
     editarConta(token, contaOrigemId, "Conta origem", false);
@@ -622,10 +629,10 @@ class TransferenciaResourceTest {
               "nome":"Pessoa de teste",
               "email":"%s",
               "senha":"senha segura",
-              "timezone":"America/Sao_Paulo"
+              "timezone":"%s"
             }
             """
-                .formatted(email))
+                .formatted(email, FUSO.getId()))
         .when()
         .post("/api/autenticacao/cadastro")
         .then()

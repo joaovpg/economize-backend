@@ -58,8 +58,10 @@ public class OrcamentoResource implements OrcamentoResourceApi {
 
   @Override
   @Timeout
-  public List<OrcamentoResponse> listar() {
-    return listarOrcamentos.executar(usuarioId()).stream().map(mapper::toResponse).toList();
+  public List<OrcamentoResponse> listar(String mes) {
+    return listarOrcamentos.executar(usuarioId(), converterAnoMes("mes", mes)).stream()
+        .map(mapper::toResponse)
+        .toList();
   }
 
   @Override
@@ -88,7 +90,7 @@ public class OrcamentoResource implements OrcamentoResourceApi {
       UUID orcamentoId, String ate, String quantidade) {
     var periodos =
         consultarPeriodosOrcamento.executar(
-            usuarioId(), orcamentoId, converterAte(ate), converterQuantidade(quantidade));
+            usuarioId(), orcamentoId, converterAnoMes("ate", ate), converterQuantidade(quantidade));
     return periodos.stream().map(mapper::toResponse).toList();
   }
 
@@ -96,14 +98,14 @@ public class OrcamentoResource implements OrcamentoResourceApi {
     return UUID.fromString(token.getSubject());
   }
 
-  private static YearMonth converterAte(String ate) {
-    if (ate == null) {
+  private static YearMonth converterAnoMes(String parametro, String valor) {
+    if (valor == null) {
       return null;
     }
-    if (!ate.matches(FormatoAnoMes.REGEX)) {
-      throw new ValidacaoException("ate", "Valor invalido");
+    if (!valor.matches(FormatoAnoMes.REGEX)) {
+      throw new ValidacaoException(parametro, "Valor invalido");
     }
-    return YearMonth.parse(ate);
+    return YearMonth.parse(valor);
   }
 
   private static Integer converterQuantidade(String quantidade) {
