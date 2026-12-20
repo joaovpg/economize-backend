@@ -64,7 +64,7 @@ O consumo de um periodo soma as despesas das Categorias selecionadas e de todas 
 
 - O periodo `k` (com `k >= 0`) cobre do mes `mesInicial + k * mesesPorPeriodo` ate o mes `mesInicial + (k + 1) * mesesPorPeriodo - 1`, com os dois extremos inclusivos e todos os dias de cada mes.
 - Nao existe periodo antes de `mesInicial`.
-- O Periodo de referencia e o que contem a data atual no fuso do Usuario. Se o Orcamento ainda nao comecou, o Periodo de referencia e o primeiro periodo.
+- O Periodo de referencia e o que contem a data atual no fuso do Usuario, ou o mes informado em `mes` na listagem. Se o Orcamento ainda nao comecou, o Periodo de referencia e o primeiro periodo.
 - O calculo de periodos e logica de dominio pura e sem I/O, testavel isoladamente.
 
 ### Consumo
@@ -88,7 +88,7 @@ O consumo de um periodo soma as despesas das Categorias selecionadas e de todas 
 ### Contrato HTTP
 
 - `POST /api/orcamentos` -> `201` com o Orcamento e o consumo do Periodo de referencia.
-- `GET /api/orcamentos` -> lista ordenada por nome, cada item com o consumo do Periodo de referencia.
+- `GET /api/orcamentos?mes=yyyy-MM` -> lista ordenada por nome, cada item com o consumo do Periodo de referencia do mes informado. `mes` e opcional, segue o formato e a validacao de `ate` (`400` quando invalido) e usa por padrao o mes atual no fuso do Usuario.
 - `GET /api/orcamentos/{orcamentoId}` -> Orcamento com o consumo do Periodo de referencia.
 - `PUT /api/orcamentos/{orcamentoId}` -> representacao completa; retorna o Orcamento atualizado.
 - `DELETE /api/orcamentos/{orcamentoId}` -> `204`.
@@ -110,6 +110,7 @@ O consumo de um periodo soma as despesas das Categorias selecionadas e de todas 
 - Cadastro: dados validos; normalizacao do nome; nome duplicado sem diferenciar caixa; limite zero ou negativo; `mesesPorPeriodo` 0 e 13; lista de Categorias vazia; Categoria alheia; Categoria inativa em nova associacao.
 - Consumo: despesas efetivadas entram no realizado; despesas planejadas entram no planejado; receitas e Transferencias sao ignoradas; despesas de subcategorias entram; uma Categoria e sua descendente selecionadas juntas nao contam em dobro; despesas fora do periodo sao ignoradas; ocorrencias recorrentes virtuais e Parcelas entram no planejado; ocorrencias suprimidas nao entram; uma ocorrencia efetivada nao conta em dobro com sua versao virtual; disponivel negativo e `excedido` quando o limite e ultrapassado.
 - Periodo de referencia: Orcamento iniciado no passado usa o periodo atual; Orcamento futuro usa o primeiro periodo; a data atual e calculada no fuso do Usuario.
+- Listagem com `mes`: o periodo do mes informado, passado ou futuro, com consumo apenas desse periodo; mes anterior ao inicio do Orcamento usa o primeiro periodo; formato invalido retorna `400`; orcamentos alheios nao aparecem.
 - Historico: quantidade padrao, `ate` explicito, corte no mes inicial, `ate` anterior ao inicio e limites de `quantidade`.
 - Edicao: substitui todos os campos; mudar Categorias ou periodicidade recalcula o historico; manter uma Categoria ja associada e depois inativada e permitido.
 - Exclusao: retorna `204`, o Orcamento deixa de existir e as Transacoes permanecem intactas.

@@ -269,6 +269,121 @@ class OrcamentoResourceTest {
   }
 
   @Test
+  void listagemComMesApuraOPeriodoDesseMesIgnorandoOsOutros() {
+    var token = autenticar(email);
+    var conta = criarConta(email);
+    var restaurantes = criarCategoria(email, "Restaurantes", true);
+    criarTransacao(
+            token,
+            conta,
+            restaurantes,
+            "DESPESA",
+            "EFETIVADA",
+            "120.00",
+            MES.minusMonths(2).atDay(4),
+            null)
+        .statusCode(201);
+    criarTransacao(
+            token,
+            conta,
+            restaurantes,
+            "DESPESA",
+            "EFETIVADA",
+            "50.00",
+            MES.minusMonths(1).atDay(4),
+            null)
+        .statusCode(201);
+    criarTransacao(
+            token,
+            conta,
+            restaurantes,
+            "DESPESA",
+            "PLANEJADA",
+            "30.00",
+            MES.minusMonths(1).atDay(10),
+            null)
+        .statusCode(201);
+    cadastrarOrcamentoId(token, "Jantares", "500.00", 1, MES.minusMonths(3), List.of(restaurantes));
+
+    var doisMesesAtras = listarOrcamentos(token, MES.minusMonths(2));
+    assertEquals(
+        MES.minusMonths(2).toString(),
+        doisMesesAtras.getString("[0].periodoReferencia.mesInicial"));
+    assertEquals(
+        MES.minusMonths(2).toString(), doisMesesAtras.getString("[0].periodoReferencia.mesFinal"));
+    assertReferenciaDaLista(doisMesesAtras, "120", "0", "380", false);
+
+    var umMesAtras = listarOrcamentos(token, MES.minusMonths(1));
+    assertEquals(
+        MES.minusMonths(1).toString(), umMesAtras.getString("[0].periodoReferencia.mesInicial"));
+    assertReferenciaDaLista(umMesAtras, "50", "30", "420", false);
+  }
+
+  @Test
+  void listagemComMesFuturoUsaOPeriodoQueContemEsseMes() {
+    var token = autenticar(email);
+    var conta = criarConta(email);
+    var restaurantes = criarCategoria(email, "Restaurantes", true);
+    var futuro = MES.plusMonths(4);
+    criarTransacao(
+            token, conta, restaurantes, "DESPESA", "PLANEJADA", "60.00", futuro.atDay(3), null)
+        .statusCode(201);
+    cadastrarOrcamentoId(token, "Trimestre", "500.00", 3, MES, List.of(restaurantes));
+
+    var lista = listarOrcamentos(token, futuro);
+
+    // Trimestres a partir do mes atual: o periodo que contem MES+4 vai de MES+3 a MES+5.
+    assertEquals(MES.plusMonths(3).toString(), lista.getString("[0].periodoReferencia.mesInicial"));
+    assertEquals(MES.plusMonths(5).toString(), lista.getString("[0].periodoReferencia.mesFinal"));
+    assertReferenciaDaLista(lista, "0", "60", "440", false);
+  }
+
+  @Test
+  void listagemComMesAnteriorAoInicioDoOrcamentoUsaOPrimeiroPeriodo() {
+    var token = autenticar(email);
+    var categoria = criarCategoria(email, "Viagens", true);
+    cadastrarOrcamentoId(token, "Viagem", "2000.00", 2, MES.plusMonths(2), List.of(categoria));
+
+    var lista = listarOrcamentos(token, MES);
+
+    assertEquals(MES.plusMonths(2).toString(), lista.getString("[0].periodoReferencia.mesInicial"));
+    assertEquals(MES.plusMonths(3).toString(), lista.getString("[0].periodoReferencia.mesFinal"));
+  }
+
+  @Test
+  void listagemComMesMantemSomenteOsOrcamentosDoUsuarioAutenticado() {
+    cadastrarOrcamentoId(
+        autenticar(outroEmail),
+        "Privado",
+        "500.00",
+        1,
+        MES,
+        List.of(criarCategoria(outroEmail, "Outra", true)));
+    var token = autenticar(email);
+    cadastrarOrcamentoId(
+        token, "Meu", "500.00", 1, MES, List.of(criarCategoria(email, "Mercado", true)));
+
+    assertEquals(List.of("Meu"), listarOrcamentos(token, MES).getList("nome"));
+  }
+
+  @Test
+  void listagemRecusaMesForaDoFormatoAnoMes() {
+    var token = autenticar(email);
+
+    for (var valor : List.of("2026-13", "2026-1", "junho")) {
+      given()
+          .auth()
+          .oauth2(token)
+          .queryParam("mes", valor)
+          .when()
+          .get("/api/orcamentos")
+          .then()
+          .statusCode(400)
+          .body("type", equalTo("urn:economize:problem:DADOS_INVALIDOS"));
+    }
+  }
+
+  @Test
   void despesaEfetivadaCompoeRealizadoEDescontaDoDisponivel() {
     var token = autenticar(email);
     var conta = criarConta(email);
@@ -923,6 +1038,28 @@ class OrcamentoResourceTest {
         .statusCode(404)
         .body("type", equalTo("urn:economize:problem:RECURSO_NAO_ENCONTRADO"));
     given().when().get("/api/orcamentos/{id}/periodos", id).then().statusCode(401);
+  }
+
+  private JsonPath listarOrcamentos(String token, YearMonth mes) {
+    return given()
+        .auth()
+        .oauth2(token)
+        .queryParam("mes", mes.toString())
+        .when()
+        .get("/api/orcamentos")
+        .then()
+        .statusCode(200)
+        .extract()
+        .jsonPath();
+  }
+
+  /** Confere o consumo do Periodo de referencia do primeiro Orcamento de uma listagem. */
+  private static void assertReferenciaDaLista(
+      JsonPath json, String realizado, String planejado, String disponivel, boolean excedido) {
+    assertDinheiro(json.getString("[0].periodoReferencia.realizado"), realizado);
+    assertDinheiro(json.getString("[0].periodoReferencia.planejado"), planejado);
+    assertDinheiro(json.getString("[0].periodoReferencia.disponivel"), disponivel);
+    assertEquals(excedido, json.getBoolean("[0].periodoReferencia.excedido"));
   }
 
   private io.restassured.response.ValidatableResponse editar(

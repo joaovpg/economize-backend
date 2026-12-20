@@ -83,7 +83,9 @@ public interface OrcamentoResourceApi {
       summary = "Lista os orçamentos",
       description =
           "Retorna somente os orçamentos do usuário autenticado, ordenados por nome, cada um com "
-              + "o período de referência e o consumo desse período.")
+              + "o período de referência e o consumo desse período. O período de referência é o "
+              + "que contém o mês informado em `mes`; sem `mes`, é o mês atual no fuso do usuário. "
+              + "Orçamento que ainda não começou no mês informado devolve o primeiro período.")
   @APIResponse(
       responseCode = "200",
       description = "Orçamentos consultados com sucesso.",
@@ -91,8 +93,23 @@ public interface OrcamentoResourceApi {
           @Content(
               mediaType = MediaType.APPLICATION_JSON,
               schema = @Schema(type = SchemaType.ARRAY, implementation = OrcamentoResponse.class)))
+  @APIResponse(
+      responseCode = "400",
+      description = "Parâmetro inválido: `mes` fora do formato AAAA-MM.")
   @APIResponse(responseCode = "401", description = "Usuário não autenticado.")
-  List<OrcamentoResponse> listar();
+  List<OrcamentoResponse> listar(
+      @QueryParam("mes")
+          @Parameter(
+              name = "mes",
+              in = ParameterIn.QUERY,
+              description =
+                  "Mês de referência no formato AAAA-MM. Padrão: mês atual no fuso do usuário.",
+              schema =
+                  @Schema(
+                      type = SchemaType.STRING,
+                      pattern = "^" + FormatoAnoMes.REGEX + "$",
+                      examples = {"\"2026-03\""}))
+          String mes);
 
   @GET
   @Path("/{orcamentoId}")

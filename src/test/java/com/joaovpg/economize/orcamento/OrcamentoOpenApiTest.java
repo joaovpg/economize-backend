@@ -2,6 +2,7 @@ package com.joaovpg.economize.orcamento;
 
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,6 +48,20 @@ class OrcamentoOpenApiTest {
             assertEquals(List.of(TAG), lista(operacao.get("tags")), metodo + " " + caminho);
           }
         });
+  }
+
+  @Test
+  void listagemDeclaraOParametroMesComoQueryOpcional() {
+    var listagem = mapa(mapa(mapa(openApi().get("paths")).get("/api/orcamentos")).get("get"));
+    var mes =
+        lista(listagem.get("parameters")).stream()
+            .map(OrcamentoOpenApiTest::mapa)
+            .filter(parametro -> "mes".equals(parametro.get("name")))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("parametro mes ausente"));
+
+    assertEquals("query", mes.get("in"));
+    assertFalse(Boolean.TRUE.equals(mes.get("required")));
   }
 
   @SuppressWarnings("unchecked")
