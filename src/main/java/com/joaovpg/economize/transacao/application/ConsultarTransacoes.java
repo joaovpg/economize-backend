@@ -1,6 +1,8 @@
 package com.joaovpg.economize.transacao.application;
 
 import com.joaovpg.economize.categoria.CategoriaRepository;
+import com.joaovpg.economize.categoria.domain.ExpansaoCategorias;
+import com.joaovpg.economize.categoria.domain.FiltroCategoria;
 import com.joaovpg.economize.conta.ContaFinanceira;
 import com.joaovpg.economize.conta.ContaFinanceiraRepository;
 import com.joaovpg.economize.recorrencia.domain.RepeticaoRecorrencia;
@@ -28,8 +30,10 @@ import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -82,48 +86,40 @@ public class ConsultarTransacoes {
       throw recursoNaoEncontrado();
     }
 
+    var filtroCategoria =
+        new FiltroCategoria(
+            comDescendentes(comando.usuarioId(), categoriaIds), comando.semCategoria());
+    // Os filtros de categoria e de transferências se somam; sem nenhum deles, tudo é incluído.
+    var incluirReceitasEDespesas = filtroCategoria.restrito() || !comando.transferencias();
+    var incluirTransferencias = comando.transferencias() || !filtroCategoria.restrito();
+
     var transacoes =
-        transacaoRepository.consultarSimples(
-            comando.usuarioId(),
-            periodo.primeiroDia(),
-            periodo.ultimoDia(),
-            contaIds,
-            categoriaIds);
+        incluirReceitasEDespesas
+            ? transacaoRepository.consultarSimples(
+                comando.usuarioId(),
+                periodo.primeiroDia(),
+                periodo.ultimoDia(),
+                contaIds,
+                filtroCategoria)
+            : List.<Transacao>of();
 
     var recorrenciasItens =
-        projetarOcorrencias.noPeriodo(
-            comando.usuarioId(),
-            periodo.primeiroDia(),
-            periodo.ultimoDia(),
-            contaIds,
-            categoriaIds);
-    var incluirTransferencias = categoriaIds.isEmpty();
+        incluirReceitasEDespesas
+            ? projetarOcorrencias.noPeriodo(
+                comando.usuarioId(),
+                periodo.primeiroDia(),
+                periodo.ultimoDia(),
+                contaIds,
+                filtroCategoria)
+            : List.<ResolverOcorrenciasRecorrentes.Resultado>of();
     var transferencias =
         incluirTransferencias
             ? transferenciaRepository.consultar(
                 comando.usuarioId(), periodo.primeiroDia(), periodo.ultimoDia(), contaIds)
             : List.<Transferencia>of();
 
-    var saldoInicial =
-        contas.stream()
-            .filter(conta -> !conta.getDataSaldoInicial().isAfter(periodo.dataSaldoAbertura()))
-            .map(ContaFinanceira::getSaldoInicial)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-    var impactoAnterior =
-        transacaoRepository.somarImpactoSimplesAte(
-            comando.usuarioId(), periodo.dataSaldoAbertura(), contaIds, categoriaIds);
-    var impactoTransferenciasAnterior =
-        incluirTransferencias
-            ? transferenciaRepository.somarImpactoAte(
-                comando.usuarioId(), periodo.dataSaldoAbertura(), contaIds)
-            : BigDecimal.ZERO;
-    var impactoRecorrenciasAnterior =
-        projetarOcorrencias
-            .ate(comando.usuarioId(), periodo.dataSaldoAbertura(), contaIds, categoriaIds)
-            .stream()
-            .map(ResolverOcorrenciasRecorrentes.Resultado::valor)
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    var saldosAberturaPorConta =
+        calcularSaldosAbertura(comando.usuarioId(), contas, contaIds, periodo.dataSaldoAbertura());
 
     var itens = new ArrayList<Item>();
     transacoes.stream().map(ConsultarTransacoes::itemTransacaoSimples).forEach(itens::add);
@@ -190,11 +186,44 @@ public class ConsultarTransacoes {
         periodo.inicio(),
         periodo.fim(),
         monetario(
-            saldoInicial
-                .add(impactoAnterior)
-                .add(impactoTransferenciasAnterior)
-                .add(impactoRecorrenciasAnterior)),
+            saldosAberturaPorConta.stream()
+                .map(SaldoAberturaConta::saldoAbertura)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)),
+        saldosAberturaPorConta,
         List.copyOf(itens));
+  }
+
+  /** Saldo de cada conta na data de corte, sem considerar filtros de categoria ou transferência. */
+  private List<SaldoAberturaConta> calcularSaldosAbertura(
+      UUID usuarioId, List<ContaFinanceira> contas, Set<UUID> contaIds, LocalDate corte) {
+    var impactos =
+        new HashMap<>(
+            transacaoRepository.somarImpactoSimplesPorContaAte(usuarioId, corte, contaIds));
+    transferenciaRepository
+        .somarImpactoPorContaAte(usuarioId, corte, contaIds)
+        .forEach((contaId, valor) -> impactos.merge(contaId, valor, BigDecimal::add));
+    projetarOcorrencias
+        .ate(usuarioId, corte, contaIds)
+        .forEach(
+            ocorrencia ->
+                impactos.merge(ocorrencia.contaId(), ocorrencia.valor(), BigDecimal::add));
+
+    return contas.stream().map(conta -> saldoAbertura(conta, impactos, corte)).toList();
+  }
+
+  private SaldoAberturaConta saldoAbertura(
+      ContaFinanceira conta, Map<UUID, BigDecimal> impactos, LocalDate corte) {
+    var saldoInicial =
+        conta.getDataSaldoInicial().isAfter(corte) ? BigDecimal.ZERO : conta.getSaldoInicial();
+    var impacto = impactos.getOrDefault(conta.getId(), BigDecimal.ZERO);
+    return new SaldoAberturaConta(conta.getId(), monetario(saldoInicial.add(impacto)));
+  }
+
+  private Set<UUID> comDescendentes(UUID usuarioId, Set<UUID> categoriaIds) {
+    return categoriaIds.isEmpty()
+        ? categoriaIds
+        : ExpansaoCategorias.expandir(
+            categoriaRepository.mapearPaisDoUsuario(usuarioId), categoriaIds);
   }
 
   public static Item itemTransacaoSimples(Transacao transacao) {
@@ -383,10 +412,18 @@ public class ConsultarTransacoes {
       YearMonth inicio,
       YearMonth fim,
       List<UUID> contaIds,
-      List<UUID> categoriaIds) {}
+      List<UUID> categoriaIds,
+      boolean semCategoria,
+      boolean transferencias) {}
 
   public record Resultado(
-      YearMonth inicio, YearMonth fim, BigDecimal saldoAbertura, List<Item> itens) {}
+      YearMonth inicio,
+      YearMonth fim,
+      BigDecimal saldoAbertura,
+      List<SaldoAberturaConta> saldosAberturaPorConta,
+      List<Item> itens) {}
+
+  public record SaldoAberturaConta(UUID contaId, BigDecimal saldoAbertura) {}
 
   /**
    * Item do extrato. Campos de série ficam em {@code serie} e {@code repeticao}; campos de edição

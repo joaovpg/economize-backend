@@ -1,5 +1,6 @@
 package com.joaovpg.economize.transacao;
 
+import com.joaovpg.economize.categoria.domain.FiltroCategoria;
 import com.joaovpg.economize.transacao.domain.SituacaoTransacao;
 import com.joaovpg.economize.transacao.domain.TipoTransacao;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
@@ -104,10 +105,14 @@ public class TransacaoRepository implements PanacheRepositoryBase<Transacao, UUI
   }
 
   public List<Transacao> consultarSimples(
-      UUID usuarioId, LocalDate inicio, LocalDate fim, Set<UUID> contaIds, Set<UUID> categoriaIds) {
+      UUID usuarioId,
+      LocalDate inicio,
+      LocalDate fim,
+      Set<UUID> contaIds,
+      FiltroCategoria filtroCategoria) {
     var filtros = new ArrayList<String>();
     var parametros = new HashMap<String, Object>();
-    adicionarFiltrosSimples(filtros, parametros, usuarioId, contaIds, categoriaIds);
+    adicionarFiltrosSimples(filtros, parametros, usuarioId, contaIds, filtroCategoria);
     filtros.add("t.dataFinanceira between :inicio and :fim");
     parametros.put("inicio", inicio);
     parametros.put("fim", fim);
@@ -121,7 +126,11 @@ public class TransacaoRepository implements PanacheRepositoryBase<Transacao, UUI
   }
 
   public List<Transacao> consultarRecorrentes(
-      UUID usuarioId, LocalDate inicio, LocalDate fim, Set<UUID> contaIds, Set<UUID> categoriaIds) {
+      UUID usuarioId,
+      LocalDate inicio,
+      LocalDate fim,
+      Set<UUID> contaIds,
+      FiltroCategoria filtroCategoria) {
     var filtros = new ArrayList<String>();
     var parametros = new HashMap<String, Object>();
     filtros.add("t.usuario.id = :usuarioId");
@@ -132,12 +141,12 @@ public class TransacaoRepository implements PanacheRepositoryBase<Transacao, UUI
     parametros.put("tiposFinanceiros", Set.of(TipoTransacao.RECEITA, TipoTransacao.DESPESA));
     parametros.put("inicio", inicio);
     parametros.put("fim", fim);
-    adicionarFiltrosContaCategoria(filtros, parametros, contaIds, categoriaIds);
+    adicionarFiltrosContaCategoria(filtros, parametros, contaIds, filtroCategoria);
     return executarConsulta(filtros, parametros);
   }
 
   public List<Transacao> consultarRecorrentesAte(
-      UUID usuarioId, LocalDate fim, Set<UUID> contaIds, Set<UUID> categoriaIds) {
+      UUID usuarioId, LocalDate fim, Set<UUID> contaIds) {
     var filtros = new ArrayList<String>();
     var parametros = new HashMap<String, Object>();
     filtros.add("t.usuario.id = :usuarioId");
@@ -147,7 +156,7 @@ public class TransacaoRepository implements PanacheRepositoryBase<Transacao, UUI
     parametros.put("usuarioId", usuarioId);
     parametros.put("tiposFinanceiros", Set.of(TipoTransacao.RECEITA, TipoTransacao.DESPESA));
     parametros.put("fim", fim);
-    adicionarFiltrosContaCategoria(filtros, parametros, contaIds, categoriaIds);
+    adicionarFiltrosContaCategoria(filtros, parametros, contaIds, FiltroCategoria.semRestricao());
     return executarConsulta(filtros, parametros);
   }
 
@@ -170,14 +179,21 @@ public class TransacaoRepository implements PanacheRepositoryBase<Transacao, UUI
       List<String> filtros,
       Map<String, Object> parametros,
       Set<UUID> contaIds,
-      Set<UUID> categoriaIds) {
+      FiltroCategoria filtroCategoria) {
     if (!contaIds.isEmpty()) {
       filtros.add("t.conta.id in :contaIds");
       parametros.put("contaIds", contaIds);
     }
-    if (!categoriaIds.isEmpty()) {
-      filtros.add("t.categoria.id in :categoriaIds");
-      parametros.put("categoriaIds", categoriaIds);
+    if (filtroCategoria.restrito()) {
+      var alternativas = new ArrayList<String>();
+      if (!filtroCategoria.categoriaIds().isEmpty()) {
+        alternativas.add("t.categoria.id in :categoriaIds");
+        parametros.put("categoriaIds", filtroCategoria.categoriaIds());
+      }
+      if (filtroCategoria.semCategoria()) {
+        alternativas.add("t.categoria is null");
+      }
+      filtros.add("(" + String.join(" or ", alternativas) + ")");
     }
   }
 
@@ -194,23 +210,29 @@ public class TransacaoRepository implements PanacheRepositoryBase<Transacao, UUI
     return consulta.getResultList();
   }
 
-  public BigDecimal somarImpactoSimplesAte(
-      UUID usuarioId, LocalDate fim, Set<UUID> contaIds, Set<UUID> categoriaIds) {
+  /** Impacto acumulado por Conta financeira; contas sem movimento ficam ausentes. */
+  public Map<UUID, BigDecimal> somarImpactoSimplesPorContaAte(
+      UUID usuarioId, LocalDate fim, Set<UUID> contaIds) {
     var filtros = new ArrayList<String>();
     var parametros = new HashMap<String, Object>();
-    adicionarFiltrosSimples(filtros, parametros, usuarioId, contaIds, categoriaIds);
+    adicionarFiltrosSimples(
+        filtros, parametros, usuarioId, contaIds, FiltroCategoria.semRestricao());
     filtros.add("t.dataFinanceira <= :fim");
     parametros.put("fim", fim);
     parametros.put("receita", TipoTransacao.RECEITA);
 
     var hql =
-        "select sum(case when t.tipo = :receita then t.valor else -t.valor end) "
+        "select t.conta.id, sum(case when t.tipo = :receita then t.valor else -t.valor end) "
             + "from Transacao t where "
-            + String.join(" and ", filtros);
-    var consulta = getEntityManager().createQuery(hql, BigDecimal.class);
+            + String.join(" and ", filtros)
+            + " group by t.conta.id";
+    var consulta = getEntityManager().createQuery(hql, Object[].class);
     parametros.forEach(consulta::setParameter);
-    var resultado = consulta.getSingleResult();
-    return resultado == null ? BigDecimal.ZERO : resultado;
+    var impactos = new HashMap<UUID, BigDecimal>();
+    for (var linha : consulta.getResultList()) {
+      impactos.put((UUID) linha[0], (BigDecimal) linha[1]);
+    }
+    return impactos;
   }
 
   private void adicionarFiltrosSimples(
@@ -218,7 +240,7 @@ public class TransacaoRepository implements PanacheRepositoryBase<Transacao, UUI
       Map<String, Object> parametros,
       UUID usuarioId,
       Set<UUID> contaIds,
-      Set<UUID> categoriaIds) {
+      FiltroCategoria filtroCategoria) {
     filtros.add("t.usuario.id = :usuarioId");
     filtros.add("t.tipo in :tiposSimples");
     filtros.add("t.grupoRecorrencia is null and t.segmentoRecorrencia is null");
@@ -227,14 +249,6 @@ public class TransacaoRepository implements PanacheRepositoryBase<Transacao, UUI
             + " = t)");
     parametros.put("usuarioId", usuarioId);
     parametros.put("tiposSimples", Set.of(TipoTransacao.RECEITA, TipoTransacao.DESPESA));
-
-    if (!contaIds.isEmpty()) {
-      filtros.add("t.conta.id in :contaIds");
-      parametros.put("contaIds", contaIds);
-    }
-    if (!categoriaIds.isEmpty()) {
-      filtros.add("t.categoria.id in :categoriaIds");
-      parametros.put("categoriaIds", categoriaIds);
-    }
+    adicionarFiltrosContaCategoria(filtros, parametros, contaIds, filtroCategoria);
   }
 }

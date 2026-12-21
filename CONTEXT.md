@@ -14,7 +14,7 @@
 - **Situacao da transacao**: controle operacional de uma Transacao simples, representado no MVP por `PLANEJADA` ou `EFETIVADA`; ambas as situacoes produzem o mesmo impacto nos saldos derivados.
 - **Data financeira**: data civil que posiciona uma Transacao na linha do tempo financeira, independentemente do instante em que ela foi efetivada.
 - **Instante de efetivacao**: instante em que uma Transacao passou para `EFETIVADA`; e preservado em correcoes enquanto ela permanece efetivada e limpo ao replanejar.
-- **Saldo de abertura**: saldo consolidado no dia anterior ao primeiro mes consultado, derivado dos saldos iniciais ja vigentes e de todas as Transacoes anteriores atendidas pelos filtros de Conta financeira e Categoria.
+- **Saldo de abertura**: saldo de cada Conta financeira no dia anterior ao primeiro mes consultado, derivado do saldo inicial ja vigente e de todos os movimentos anteriores da conta, sem depender de filtros de Categoria ou Transferencia. O consolidado e a soma desses saldos.
 - **Item de saldo inicial**: entrada da linha do tempo que representa o inicio de uma Conta financeira com saldo inicial diferente de zero dentro do periodo consultado; nao e uma Transacao.
 - **Origem do item**: agregado que governa o ciclo de vida de um item da linha do tempo, como `TRANSACAO_SIMPLES`, `TRANSFERENCIA` ou `SALDO_INICIAL_CONTA`.
 - **Impacto financeiro**: valor assinado de um item da linha do tempo; entradas sao positivas e saidas sao negativas, enquanto valores persistidos e contratos de escrita permanecem positivos.

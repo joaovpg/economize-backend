@@ -4,6 +4,8 @@ import static io.restassured.RestAssured.given;
 import static io.restassured.config.JsonConfig.jsonConfig;
 import static io.restassured.config.RestAssuredConfig.config;
 import static io.restassured.path.json.config.JsonPathConfig.NumberReturnType.BIG_DECIMAL;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
@@ -1367,7 +1369,7 @@ class TransacaoResourceTest {
   }
 
   @Test
-  void aplicaFiltrosDeContaECategoriaAoSaldoDeAbertura() {
+  void filtroDeCategoriaNaoAlteraOSaldoDeAbertura() {
     prepararCenarioConsulta();
 
     requisicaoConsulta(autenticar())
@@ -1379,7 +1381,10 @@ class TransacaoResourceTest {
         .get("/api/transacoes")
         .then()
         .statusCode(200)
-        .body("saldoAbertura", equalTo(new BigDecimal("90.0000")))
+        .body("saldoAbertura", equalTo(new BigDecimal("50.0000")))
+        .body("saldosAberturaPorConta", hasSize(1))
+        .body("saldosAberturaPorConta[0].contaId", equalTo(contaId.toString()))
+        .body("saldosAberturaPorConta[0].saldoAbertura", equalTo(new BigDecimal("50.0000")))
         .body("itens", hasSize(0));
   }
 
@@ -1625,6 +1630,219 @@ class TransacaoResourceTest {
         .body("fim", equalTo("2026-12"))
         .body("itens", hasSize(3))
         .body("saldoAbertura", equalTo(new BigDecimal("0.0000")));
+  }
+
+  @Test
+  void retornaSaldoDeAberturaDeTodasAsContasInclusiveInativasENaoIniciadas() {
+    prepararCenarioConsulta();
+
+    // Contas em ordem de nome: inativa, principal e secundaria, que so inicia em 2026-02-01.
+    requisicaoConsulta(autenticar())
+        .queryParam("inicio", "2026-02")
+        .queryParam("fim", "2026-02")
+        .when()
+        .get("/api/transacoes")
+        .then()
+        .statusCode(200)
+        .body(
+            "saldosAberturaPorConta.contaId",
+            contains(contaInativaId.toString(), contaId.toString(), contaSecundariaId.toString()))
+        .body(
+            "saldosAberturaPorConta.saldoAbertura",
+            contains(new BigDecimal("0.0000"), new BigDecimal("50.0000"), new BigDecimal("0.0000")))
+        .body("saldoAbertura", equalTo(new BigDecimal("50.0000")));
+  }
+
+  @Test
+  void transferenciasAnterioresMovemOSaldoDeAberturaDeCadaContaSemAlterarOTotal() {
+    prepararCenarioConsulta();
+    var token = autenticar();
+    criarTransferencia(token);
+
+    requisicaoConsulta(token)
+        .queryParam("inicio", "2026-08")
+        .queryParam("fim", "2026-08")
+        .queryParam("categoriaId", categoriaId)
+        .when()
+        .get("/api/transacoes")
+        .then()
+        .statusCode(200)
+        .body(
+            "saldosAberturaPorConta.saldoAbertura",
+            contains(
+                new BigDecimal("0.0000"), new BigDecimal("40.0000"), new BigDecimal("85.0000")))
+        .body("saldoAbertura", equalTo(new BigDecimal("125.0000")));
+
+    requisicaoConsulta(token)
+        .queryParam("inicio", "2026-08")
+        .queryParam("fim", "2026-08")
+        .queryParam("contaId", contaSecundariaId)
+        .when()
+        .get("/api/transacoes")
+        .then()
+        .statusCode(200)
+        .body("saldosAberturaPorConta.contaId", contains(contaSecundariaId.toString()))
+        .body("saldoAbertura", equalTo(new BigDecimal("85.0000")));
+  }
+
+  @Test
+  void ocorrenciasRecorrentesAnterioresEntramNoSaldoDaPropriaConta() {
+    var token = autenticar();
+    criarSerieMensal(token, null, "Assinatura", "2026-07-10");
+
+    requisicaoConsulta(token)
+        .queryParam("inicio", "2026-09")
+        .queryParam("fim", "2026-09")
+        .queryParam("categoriaId", categoriaId)
+        .when()
+        .get("/api/transacoes")
+        .then()
+        .statusCode(200)
+        .body(
+            "saldosAberturaPorConta.saldoAbertura",
+            contains(
+                new BigDecimal("0.0000"), new BigDecimal("-20.0000"), new BigDecimal("75.0000")));
+  }
+
+  @Test
+  void filtrosDeCategoriaETransferenciasSeSomam() {
+    var token = autenticar();
+    prepararMovimentosDeJulho(token);
+
+    assertDescricoes(
+        token,
+        "",
+        "Compra geral",
+        "Restaurante",
+        "Sem classificacao",
+        "Serie alimentacao",
+        "Serie sem categoria",
+        "Transferencia vinculada",
+        "Transferencia vinculada");
+    assertDescricoes(
+        token, "categoriaId=" + categoriaId, "Compra geral", "Restaurante", "Serie alimentacao");
+    assertDescricoes(token, "semCategoria=true", "Sem classificacao", "Serie sem categoria");
+    assertDescricoes(
+        token, "transferencias=true", "Transferencia vinculada", "Transferencia vinculada");
+    assertDescricoes(
+        token, "transferencias=true&contaId=" + contaSecundariaId, "Transferencia vinculada");
+    assertDescricoes(
+        token,
+        "semCategoria=true&transferencias=true",
+        "Sem classificacao",
+        "Serie sem categoria",
+        "Transferencia vinculada",
+        "Transferencia vinculada");
+    assertDescricoes(
+        token,
+        "semCategoria=true&categoriaId=" + categoriaId,
+        "Compra geral",
+        "Restaurante",
+        "Sem classificacao",
+        "Serie alimentacao",
+        "Serie sem categoria");
+    assertDescricoes(
+        token,
+        "semCategoria=false&transferencias=false&categoriaId=" + categoriaId,
+        "Compra geral",
+        "Restaurante",
+        "Serie alimentacao");
+  }
+
+  @Test
+  void filtrosDeMovimentoPreservamItemDeSaldoInicial() {
+    for (var filtro : new String[] {"semCategoria", "transferencias"}) {
+      requisicaoConsulta(autenticar())
+          .queryParam("inicio", "2026-02")
+          .queryParam("fim", "2026-02")
+          .queryParam(filtro, true)
+          .when()
+          .get("/api/transacoes")
+          .then()
+          .statusCode(200)
+          .body("itens.origem", contains("SALDO_INICIAL_CONTA"));
+    }
+  }
+
+  @Test
+  void openApiMarcaSaldoAberturaComoObsoleto() {
+    given()
+        .accept("application/json")
+        .when()
+        .get("/q/openapi?format=JSON")
+        .then()
+        .statusCode(200)
+        .body(
+            "components.schemas.ConsultaTransacoesResponse.properties.saldoAbertura.deprecated",
+            equalTo(true))
+        .body(
+            "paths.'/api/transacoes'.get.parameters.name",
+            containsInAnyOrder(
+                "inicio", "fim", "contaId", "categoriaId", "semCategoria", "transferencias"));
+  }
+
+  private void prepararMovimentosDeJulho(String token) {
+    QuarkusTransaction.requiringNew()
+        .run(
+            () -> {
+              var conta = contaRepository.findById(contaId);
+              var alimentacao = categoriaRepository.findById(categoriaId);
+              var restaurantes = novaCategoria(conta.getUsuario(), "Restaurantes", true);
+              restaurantes.setCategoriaPai(alimentacao);
+              categoriaRepository.flush();
+              persistirDespesaDeJulho(conta, alimentacao, "Compra geral");
+              persistirDespesaDeJulho(conta, restaurantes, "Restaurante");
+              persistirDespesaDeJulho(conta, null, "Sem classificacao");
+            });
+    criarSerieMensal(token, categoriaId, "Serie alimentacao", "2026-07-10");
+    criarSerieMensal(token, null, "Serie sem categoria", "2026-07-10");
+    criarTransferencia(token);
+  }
+
+  private void persistirDespesaDeJulho(
+      ContaFinanceira conta, Categoria categoria, String descricao) {
+    persistirTransacao(
+        conta,
+        categoria,
+        TipoTransacao.DESPESA,
+        SituacaoTransacao.PLANEJADA,
+        "10.0000",
+        LocalDate.of(2026, 7, 5),
+        descricao);
+  }
+
+  private void criarSerieMensal(
+      String token, UUID categoriaDaSerie, String descricao, String dataFinanceira) {
+    given()
+        .auth()
+        .oauth2(token)
+        .contentType("application/json")
+        .body(
+            """
+            {"contaId":"%s","categoriaId":%s,"situacao":"PLANEJADA",
+             "tipo":"DESPESA","descricao":"%s","observacoes":null,
+             "valor":10.00,"dataFinanceira":"%s",
+             "repeticao":{"frequencia":"MENSAL","intervalo":1,"ancoragem":"DIA_DO_MES",
+                          "termino":{"tipo":"INDEFINIDO"}}}
+            """
+                .formatted(
+                    contaId,
+                    categoriaDaSerie == null ? "null" : "\"" + categoriaDaSerie + "\"",
+                    descricao,
+                    dataFinanceira))
+        .when()
+        .post("/api/transacoes")
+        .then()
+        .statusCode(201);
+  }
+
+  private void assertDescricoes(String token, String filtros, String... esperadas) {
+    requisicaoConsulta(token)
+        .when()
+        .get("/api/transacoes?inicio=2026-07&fim=2026-07&" + filtros)
+        .then()
+        .statusCode(200)
+        .body("itens.descricao", containsInAnyOrder(esperadas));
   }
 
   private void prepararCenarioConsulta() {

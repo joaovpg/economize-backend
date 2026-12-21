@@ -63,13 +63,20 @@ public class TransacaoResource implements TransacaoResourceApi {
   @Override
   @Timeout
   public ConsultaTransacoesResponse consultar(
-      String inicio, String fim, List<String> contaIds, List<String> categoriaIds) {
+      String inicio,
+      String fim,
+      List<String> contaIds,
+      List<String> categoriaIds,
+      Boolean semCategoria,
+      Boolean transferencias) {
     var request =
         new ConsultaTransacoesRequest(
             converterOpcional(inicio, YearMonth::parse, "inicio"),
             converterOpcional(fim, YearMonth::parse, "fim"),
             converterLista(contaIds, UUID::fromString, "contaId"),
-            converterLista(categoriaIds, UUID::fromString, "categoriaId"));
+            converterLista(categoriaIds, UUID::fromString, "categoriaId"),
+            Boolean.TRUE.equals(semCategoria),
+            Boolean.TRUE.equals(transferencias));
     var comando = mapper.toCommand(UUID.fromString(token.getSubject()), request);
     return mapper.toResponse(consultarTransacoes.executar(comando));
   }

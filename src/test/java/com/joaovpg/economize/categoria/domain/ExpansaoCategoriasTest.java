@@ -1,4 +1,4 @@
-package com.joaovpg.economize.orcamento.domain;
+package com.joaovpg.economize.categoria.domain;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

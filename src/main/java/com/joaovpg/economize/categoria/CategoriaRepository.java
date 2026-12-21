@@ -2,7 +2,9 @@ package com.joaovpg.economize.categoria;
 
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -50,6 +52,17 @@ public class CategoriaRepository implements PanacheRepositoryBase<Categoria, UUI
         """,
         usuarioId,
         ativo);
+  }
+
+  /** Hierarquia atual de todas as Categorias do Usuario, inclusive inativas: categoria -> pai. */
+  public Map<UUID, UUID> mapearPaisDoUsuario(UUID usuarioId) {
+    var paiPorCategoria = new HashMap<UUID, UUID>();
+    for (var categoria : listarDoUsuario(usuarioId, null)) {
+      paiPorCategoria.put(
+          categoria.getId(),
+          categoria.getCategoriaPai() == null ? null : categoria.getCategoriaPai().getId());
+    }
+    return paiPorCategoria;
   }
 
   public boolean existeDescendenteAtiva(UUID categoriaId) {

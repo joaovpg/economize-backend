@@ -46,12 +46,16 @@ public interface TransacaoResourceApi {
       summary = "Consulta o extrato consolidado",
       description =
           "Consulta um período inclusivo de no máximo 12 meses; `inicio` e `fim` devem ser "
-              + "informados juntos no formato `AAAA-MM`. `saldoAbertura` é o saldo antes do "
-              + "primeiro dia do período, considerando saldos iniciais e impactos anteriores. "
+              + "informados juntos no formato `AAAA-MM`. `saldosAberturaPorConta` traz o "
+              + "saldo de cada conta antes do primeiro dia do período, considerando saldos "
+              + "iniciais e impactos anteriores; somente `contaId` altera esses saldos. "
+              + "`saldoAbertura` é a soma da lista e está obsoleto. "
               + "`itens` combina saldo inicial de conta, transação simples, transferência, "
               + "ocorrência recorrente e parcela. O campo `valor` é assinado: receitas e entradas "
-              + "são positivas; despesas e saídas, negativas. Ao filtrar por categoria, "
-              + "transferências não são incluídas. Campos de recorrência só são preenchidos para "
+              + "são positivas; despesas e saídas, negativas. `categoriaId`, `semCategoria` e "
+              + "`transferencias` se somam: cada um acrescenta um grupo de movimentos e, sem "
+              + "nenhum deles, todos são retornados. Itens de saldo inicial de conta não "
+              + "dependem desses filtros. Campos de recorrência só são preenchidos para "
               + "itens recorrentes ou parcelas; `operacaoId` pode ser nulo quando o item ainda é "
               + "virtual.")
   @APIResponse(
@@ -65,7 +69,7 @@ public interface TransacaoResourceApi {
                   @ExampleObject(
                       name = "extratoComItensDeOrigemDiferente",
                       value =
-                          "{\"inicio\":\"2026-02\",\"fim\":\"2026-02\",\"saldoAbertura\":1000.0000,"
+                          "{\"inicio\":\"2026-02\",\"fim\":\"2026-02\",\"saldoAbertura\":0.0000,\"saldosAberturaPorConta\":[{\"contaId\":\"00000000-0000-0000-0000-000000000001\",\"saldoAbertura\":0.0000}],"
                               + "\"itens\":[{\"origem\":\"SALDO_INICIAL_CONTA\",\"operacaoId\":\"00000000-0000-0000-0000-000000000001\",\"situacao\":null,\"descricao\":\"Saldo"
                               + " inicial\",\"observacoes\":null,\"valor\":1000.0000,\"dataFinanceira\":\"2026-02-01\",\"efetivadoEm\":null,\"contaId\":\"00000000-0000-0000-0000-000000000001\",\"categoriaId\":null,\"contaContraparteId\":null,\"chaveItem\":\"chave-item-opaca\",\"chaveEdicao\":null,\"versaoEdicao\":null,\"tipo\":null,\"virtual\":null,\"protegida\":null,\"serie\":null,\"repeticao\":null,\"escoposDisponiveis\":[]},"
                               + "{\"origem\":\"TRANSACAO_SIMPLES\",\"operacaoId\":\"00000000-0000-0000-0000-000000000010\",\"situacao\":\"EFETIVADA\",\"descricao\":\"Mercado\",\"observacoes\":null,\"valor\":-250.75,\"dataFinanceira\":\"2026-02-10\",\"efetivadoEm\":\"2026-02-10T18:30:00Z\",\"contaId\":\"00000000-0000-0000-0000-000000000001\",\"categoriaId\":\"00000000-0000-0000-0000-000000000002\",\"contaContraparteId\":null,\"chaveItem\":\"chave-opaca\",\"chaveEdicao\":\"chave-opaca\",\"versaoEdicao\":\"versao-opaca\",\"tipo\":\"DESPESA\",\"virtual\":false,\"protegida\":false,\"serie\":null,\"repeticao\":null,\"escoposDisponiveis\":[]}]}")))
@@ -113,12 +117,30 @@ public interface TransacaoResourceApi {
               name = "categoriaId",
               in = ParameterIn.QUERY,
               description =
-                  "Identificador de categoria; o parâmetro pode ser repetido. Quando usado, "
-                      + "transferências ficam fora do resultado.",
+                  "Identificador de categoria; o parâmetro pode ser repetido. Inclui as categorias "
+                      + "descendentes.",
               style = ParameterStyle.FORM,
               explode = Explode.TRUE,
               schema = @Schema(type = SchemaType.ARRAY, implementation = UUID.class))
-          List<String> categoriaIds);
+          List<String> categoriaIds,
+      @QueryParam("semCategoria")
+          @Parameter(
+              name = "semCategoria",
+              in = ParameterIn.QUERY,
+              description =
+                  "Quando `true`, inclui receitas e despesas sem categoria. Não inclui "
+                      + "transferências.",
+              schema = @Schema(implementation = Boolean.class))
+          Boolean semCategoria,
+      @QueryParam("transferencias")
+          @Parameter(
+              name = "transferencias",
+              in = ParameterIn.QUERY,
+              description =
+                  "Quando `true`, inclui transferências. Usado sozinho, retorna somente "
+                      + "transferências.",
+              schema = @Schema(implementation = Boolean.class))
+          Boolean transferencias);
 
   @PUT
   @Path("/{chaveEdicao}")

@@ -1,4 +1,4 @@
-package com.joaovpg.economize.orcamento.domain;
+package com.joaovpg.economize.categoria.domain;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Expansao das Categorias de um Orcamento para incluir todas as descendentes. Logica pura. */
+/** Expansao de Categorias selecionadas para incluir todas as descendentes. Logica pura. */
 public final class ExpansaoCategorias {
   private ExpansaoCategorias() {}
 
