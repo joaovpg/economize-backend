@@ -2,7 +2,7 @@
 
 ## Status
 
-Aceita.
+Aceita. Parcialmente substituida pela ADR 0017.
 
 ## Contexto
 

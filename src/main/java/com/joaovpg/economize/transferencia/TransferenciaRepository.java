@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -47,28 +48,38 @@ public class TransferenciaRepository implements PanacheRepositoryBase<Transferen
     return consulta.getResultList();
   }
 
-  public BigDecimal somarImpactoAte(UUID usuarioId, LocalDate fim, Set<UUID> contaIds) {
-    var saidas = somarLadoAte(usuarioId, fim, contaIds, "contaOrigem");
-    var entradas = somarLadoAte(usuarioId, fim, contaIds, "contaDestino");
-    return entradas.subtract(saidas);
+  /** Impacto acumulado por Conta financeira; contas sem Transferencias ficam ausentes. */
+  public Map<UUID, BigDecimal> somarImpactoPorContaAte(
+      UUID usuarioId, LocalDate fim, Set<UUID> contaIds) {
+    var impactos = somarLadoPorContaAte(usuarioId, fim, contaIds, "contaDestino");
+    somarLadoPorContaAte(usuarioId, fim, contaIds, "contaOrigem")
+        .forEach((contaId, saidas) -> impactos.merge(contaId, saidas.negate(), BigDecimal::add));
+    return impactos;
   }
 
-  private BigDecimal somarLadoAte(UUID usuarioId, LocalDate fim, Set<UUID> contaIds, String conta) {
+  private Map<UUID, BigDecimal> somarLadoPorContaAte(
+      UUID usuarioId, LocalDate fim, Set<UUID> contaIds, String conta) {
     var hql =
-        "select sum(f.valor) from Transferencia f "
+        "select f."
+            + conta
+            + ".id, sum(f.valor) from Transferencia f "
             + "where f.usuario.id = :usuarioId and f.dataFinanceira <= :fim";
     if (!contaIds.isEmpty()) {
       hql += " and f." + conta + ".id in :contaIds";
     }
+    hql += " group by f." + conta + ".id";
     var consulta =
         getEntityManager()
-            .createQuery(hql, BigDecimal.class)
+            .createQuery(hql, Object[].class)
             .setParameter("usuarioId", usuarioId)
             .setParameter("fim", fim);
     if (!contaIds.isEmpty()) {
       consulta.setParameter("contaIds", contaIds);
     }
-    var resultado = consulta.getSingleResult();
-    return resultado == null ? BigDecimal.ZERO : resultado;
+    var totais = new HashMap<UUID, BigDecimal>();
+    for (var linha : consulta.getResultList()) {
+      totais.put((UUID) linha[0], (BigDecimal) linha[1]);
+    }
+    return totais;
   }
 }

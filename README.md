@@ -17,7 +17,7 @@ O repositório contém:
 - testes de integração da persistência com banco real via Quarkus Dev Services;
 - cadastro público, login com e-mail e senha e emissão de JWT;
 - gestão autenticada de contas financeiras, categorias e receitas ou despesas simples planejadas e efetivadas, incluindo alteração, transições e exclusão definitiva;
-- consulta mensal unificada de Transações com filtros, impactos assinados, itens de saldo inicial e Saldo de abertura;
+- consulta mensal unificada de Transações com filtros, impactos assinados, itens de saldo inicial e Saldo de abertura por Conta financeira, com consolidado;
 - criação, alteração, efetivação, replanejamento e exclusão atômica de Transferências simples, sem Categoria e exibidas por seus dois lados na consulta unificada;
 - orçamentos por Categoria e período, com cadastro, edição, exclusão, consumo do período de referência (realizado e planejado) e histórico de períodos anteriores, sempre calculados a partir das Transações;
 - infraestrutura REST e OpenAPI configurada, além de dependências planejadas para mapeamentos, integrações e métricas.

@@ -1,11 +1,12 @@
 package com.joaovpg.economize.orcamento.application;
 
 import com.joaovpg.economize.categoria.CategoriaRepository;
+import com.joaovpg.economize.categoria.domain.ExpansaoCategorias;
+import com.joaovpg.economize.categoria.domain.FiltroCategoria;
 import com.joaovpg.economize.orcamento.Orcamento;
 import com.joaovpg.economize.orcamento.domain.ApuracaoConsumo;
 import com.joaovpg.economize.orcamento.domain.ApuracaoConsumo.Consumo;
 import com.joaovpg.economize.orcamento.domain.ApuracaoConsumo.Despesa;
-import com.joaovpg.economize.orcamento.domain.ExpansaoCategorias;
 import com.joaovpg.economize.orcamento.domain.PeriodoOrcamento;
 import com.joaovpg.economize.transacao.TransacaoRepository;
 import com.joaovpg.economize.transacao.application.ProjetarOcorrenciasRecorrentes;
@@ -56,7 +57,7 @@ public class ApurarConsumoOrcamento {
       return resultado;
     }
 
-    var paiPorCategoria = hierarquiaDoUsuario(usuarioId);
+    var paiPorCategoria = categoriaRepository.mapearPaisDoUsuario(usuarioId);
     var categoriasPorOrcamento = new HashMap<UUID, Set<UUID>>();
     var uniao = new HashSet<UUID>();
     for (var pedido : pedidos) {
@@ -129,9 +130,10 @@ public class ApurarConsumoOrcamento {
    */
   private List<Despesa> lerDespesas(
       UUID usuarioId, LocalDate inicio, LocalDate fim, Set<UUID> categoriaIds) {
+    var filtroCategoria = FiltroCategoria.das(categoriaIds);
     var simples =
         transacaoRepository
-            .consultarSimples(usuarioId, inicio, fim, Set.of(), categoriaIds)
+            .consultarSimples(usuarioId, inicio, fim, Set.of(), filtroCategoria)
             .stream()
             .filter(transacao -> transacao.getTipo() == TipoTransacao.DESPESA)
             .filter(transacao -> transacao.getCategoria() != null)
@@ -143,7 +145,7 @@ public class ApurarConsumoOrcamento {
                         transacao.getSituacao(),
                         transacao.getValor()));
     var recorrentes =
-        projetarOcorrencias.noPeriodo(usuarioId, inicio, fim, Set.of(), categoriaIds).stream()
+        projetarOcorrencias.noPeriodo(usuarioId, inicio, fim, Set.of(), filtroCategoria).stream()
             .filter(resultado -> resultado.tipo() == TipoTransacao.DESPESA)
             .map(
                 resultado ->
@@ -153,17 +155,6 @@ public class ApurarConsumoOrcamento {
                         resultado.situacao(),
                         resultado.valor().negate()));
     return Stream.concat(simples, recorrentes).toList();
-  }
-
-  /** Hierarquia atual de todas as Categorias do Usuario, inclusive inativas: categoria -> pai. */
-  private Map<UUID, UUID> hierarquiaDoUsuario(UUID usuarioId) {
-    var paiPorCategoria = new HashMap<UUID, UUID>();
-    for (var categoria : categoriaRepository.listarDoUsuario(usuarioId, null)) {
-      paiPorCategoria.put(
-          categoria.getId(),
-          categoria.getCategoriaPai() == null ? null : categoria.getCategoriaPai().getId());
-    }
-    return paiPorCategoria;
   }
 
   /** Pedido de apuracao: um Orcamento e os periodos cujo consumo se deseja. */

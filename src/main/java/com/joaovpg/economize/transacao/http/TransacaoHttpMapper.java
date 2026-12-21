@@ -86,6 +86,9 @@ interface TransacaoHttpMapper {
 
   ConsultaTransacoesResponse toResponse(ConsultarTransacoes.Resultado resultado);
 
+  ConsultaTransacoesResponse.SaldoAberturaContaResponse toResponse(
+      ConsultarTransacoes.SaldoAberturaConta saldo);
+
   @Mapping(target = "chaveItem", expression = "java(item.chaveItem())")
   ConsultaTransacoesResponse.ItemResponse toResponse(ConsultarTransacoes.Item item);
 

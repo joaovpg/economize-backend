@@ -118,9 +118,9 @@ Oferecer uma linha do tempo unificada e o Saldo de abertura necessario para o fr
 
 - Consultar Transacoes de um intervalo obrigatorio entre um e doze meses civis inclusivos.
 - Receber os meses inicial e final no formato `yyyy-MM`.
-- Filtrar por uma ou mais Contas financeiras e Categorias exatas.
+- Filtrar por uma ou mais Contas financeiras e Categorias, incluindo as descendentes; receitas e despesas sem Categoria e Transferencias tem filtros proprios, que se somam.
 - Unificar Transacoes simples, lados de Transferencias e ocorrencias recorrentes ou Parcelas quando esses modulos estiverem disponiveis.
-- Calcular o Saldo de abertura consolidado em `BRL` no ultimo dia anterior ao primeiro mes consultado.
+- Calcular o Saldo de abertura de cada Conta financeira em `BRL` no ultimo dia anterior ao primeiro mes consultado, com o consolidado como soma.
 - Nao usar paginacao.
 
 #### Regras criticas e dados
@@ -130,11 +130,11 @@ Oferecer uma linha do tempo unificada e o Saldo de abertura necessario para o fr
 - Sem filtros, a consulta inclui todas as Contas financeiras, Categorias e Situacoes do periodo. Contas inativas continuam consultaveis.
 - Cada item identifica se sua origem e saldo inicial de Conta financeira, Transacao simples, Transferencia, Recorrencia ou Parcelamento e referencia a operacao relacionada.
 - A Situacao da transacao e somente um controle operacional. Planejadas e efetivadas aparecem na linha do tempo e produzem o mesmo impacto nas somas.
-- O Saldo de abertura soma os saldos iniciais ja vigentes e todas as Transacoes anteriores ao primeiro mes, respeitando os filtros de Conta financeira e Categoria.
-- O filtro de Categoria seleciona movimentos, mas preserva os saldos iniciais das Contas financeiras selecionadas como base.
-- Uma Conta financeira iniciada dentro do intervalo produz um item `SALDO_INICIAL_CONTA` nessa data, antes das Transacoes do mesmo dia. Saldos iniciais zero nao produzem itens.
+- O Saldo de abertura de cada Conta financeira soma o saldo inicial ja vigente e todas as Transacoes anteriores ao primeiro mes. Somente o filtro de Conta financeira altera esses saldos.
+- Os filtros de Categoria, de receitas e despesas sem Categoria e de Transferencias afetam somente os itens da linha do tempo. Com eles, a soma do Saldo de abertura nao e o saldo real do dia; para saldos diarios, a consulta deve ser feita sem esses filtros.
+- Uma Conta financeira iniciada dentro do intervalo produz um item `SALDO_INICIAL_CONTA` nessa data, antes das Transacoes do mesmo dia, inclusive com filtros de movimento. Saldos iniciais zero nao produzem itens.
 - Consultar expande ocorrencias recorrentes e Parcelas virtuais em memoria, sem grava-las. Ocorrencias anteriores ao intervalo compoem o Saldo de abertura e ocorrencias dentro do intervalo aparecem na linha do tempo.
-- Os lados de uma Transferencia afetam suas respectivas contas e se anulam no Saldo de abertura ou no saldo diario quando ambas participam do calculo.
+- Os lados de uma Transferencia afetam o Saldo de abertura de suas respectivas contas e, no consolidado, se anulam quando ambos participam do calculo.
 - Saldo de abertura e saldos diarios nao sao persistidos.
 - Indices por Usuario, Data financeira, Conta financeira e Categoria serao definidos conforme as queries reais.
 
@@ -173,7 +173,7 @@ Permitir movimentacoes atomicas entre duas Contas financeiras do mesmo Usuario.
 - Origem e destino pertencem ao Usuario autenticado, sao distintas e usam a mesma moeda.
 - Criar uma Transferencia exige contas ativas. Operacoes existentes em contas inativas continuam editaveis, efetivaveis, replanejaveis e excluiveis; uma nova associacao exige conta ativa.
 - A Transferencia cria uma despesa na origem e uma receita no destino na mesma transacao de banco. O tipo legado `TRANSFERENCIA` nao representa uma Transacao valida.
-- Os dois lados nao possuem Categoria. Informar um filtro de Categoria na consulta unificada exclui Transferencias.
+- Os dois lados nao possuem Categoria. Na consulta unificada, filtros de Categoria nao incluem Transferencias; o parametro `transferencias` as inclui, e os dois filtros se somam.
 - Valor, Data financeira, descricao, observacoes, situacao e instante de efetivacao sao iguais entre a operacao e seus dois lados.
 - Os lados permanecem vinculados e nunca podem ser alterados ou excluidos isoladamente.
 - Alterar contas, valor, Data financeira, descricao, observacoes ou situacao atualiza atomicamente a Transferencia e seus lados.

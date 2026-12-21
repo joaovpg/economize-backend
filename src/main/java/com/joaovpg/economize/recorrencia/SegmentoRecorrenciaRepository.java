@@ -1,5 +1,6 @@
 package com.joaovpg.economize.recorrencia;
 
+import com.joaovpg.economize.categoria.domain.FiltroCategoria;
 import com.joaovpg.economize.recorrencia.domain.StatusRecorrencia;
 import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -85,7 +86,11 @@ public class SegmentoRecorrenciaRepository
   }
 
   public List<SegmentoRecorrencia> consultarProjetaveis(
-      UUID usuarioId, LocalDate inicio, LocalDate fim, Set<UUID> contaIds, Set<UUID> categoriaIds) {
+      UUID usuarioId,
+      LocalDate inicio,
+      LocalDate fim,
+      Set<UUID> contaIds,
+      FiltroCategoria filtroCategoria) {
     var filtros = new ArrayList<String>();
     var parametros = new HashMap<String, Object>();
     filtros.add("s.usuario.id = :usuarioId");
@@ -98,12 +103,12 @@ public class SegmentoRecorrenciaRepository
     parametros.put("grupoCancelado", StatusRecorrencia.CANCELADO);
     parametros.put("inicio", inicio);
     parametros.put("fim", fim);
-    adicionarFiltros(filtros, parametros, contaIds, categoriaIds);
+    adicionarFiltros(filtros, parametros, contaIds, filtroCategoria);
     return executarConsulta(filtros, parametros);
   }
 
   public List<SegmentoRecorrencia> consultarProjetaveisAte(
-      UUID usuarioId, LocalDate fim, Set<UUID> contaIds, Set<UUID> categoriaIds) {
+      UUID usuarioId, LocalDate fim, Set<UUID> contaIds) {
     var filtros = new ArrayList<String>();
     var parametros = new HashMap<String, Object>();
     filtros.add("s.usuario.id = :usuarioId");
@@ -114,7 +119,7 @@ public class SegmentoRecorrenciaRepository
     parametros.put("statusCancelado", StatusRecorrencia.CANCELADO);
     parametros.put("grupoCancelado", StatusRecorrencia.CANCELADO);
     parametros.put("fim", fim);
-    adicionarFiltros(filtros, parametros, contaIds, categoriaIds);
+    adicionarFiltros(filtros, parametros, contaIds, FiltroCategoria.semRestricao());
     return executarConsulta(filtros, parametros);
   }
 
@@ -122,14 +127,21 @@ public class SegmentoRecorrenciaRepository
       List<String> filtros,
       Map<String, Object> parametros,
       Set<UUID> contaIds,
-      Set<UUID> categoriaIds) {
+      FiltroCategoria filtroCategoria) {
     if (!contaIds.isEmpty()) {
       filtros.add("s.conta.id in :contaIds");
       parametros.put("contaIds", contaIds);
     }
-    if (!categoriaIds.isEmpty()) {
-      filtros.add("s.categoria.id in :categoriaIds");
-      parametros.put("categoriaIds", categoriaIds);
+    if (filtroCategoria.restrito()) {
+      var alternativas = new ArrayList<String>();
+      if (!filtroCategoria.categoriaIds().isEmpty()) {
+        alternativas.add("s.categoria.id in :categoriaIds");
+        parametros.put("categoriaIds", filtroCategoria.categoriaIds());
+      }
+      if (filtroCategoria.semCategoria()) {
+        alternativas.add("s.categoria is null");
+      }
+      filtros.add("(" + String.join(" or ", alternativas) + ")");
     }
   }
 

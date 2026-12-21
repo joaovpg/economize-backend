@@ -33,17 +33,35 @@ public record ConsultaTransacoesResponse(
         YearMonth fim,
     @Schema(
             description =
-                "Saldo imediatamente antes do primeiro dia do período, já considerando saldos"
-                    + " iniciais e impactos anteriores dos filtros informados.",
+                "Obsoleto: use `saldosAberturaPorConta`. Soma dos saldos de abertura das contas"
+                    + " consultadas.",
             examples = {"1250.0000"},
             format = "double",
+            deprecated = true,
             required = true)
         BigDecimal saldoAbertura,
+    @Schema(
+            description =
+                "Saldo de abertura de cada conta consultada, inclusive inativas, com saldo zero ou"
+                    + " ainda não iniciadas. Somente o filtro `contaId` altera esta lista.",
+            required = true)
+        List<SaldoAberturaContaResponse> saldosAberturaPorConta,
     @Schema(
             description =
                 "Itens ordenados por data financeira e critérios de desempate do extrato.",
             required = true)
         List<ItemResponse> itens) {
+
+  public record SaldoAberturaContaResponse(
+      @Schema(description = "Identificador da conta.", required = true) UUID contaId,
+      @Schema(
+              description =
+                  "Saldo da conta imediatamente antes do primeiro dia do período, considerando o"
+                      + " saldo inicial já vigente e todos os impactos anteriores.",
+              examples = {"1250.0000"},
+              format = "double",
+              required = true)
+          BigDecimal saldoAbertura) {}
 
   public record ItemResponse(
       @Schema(

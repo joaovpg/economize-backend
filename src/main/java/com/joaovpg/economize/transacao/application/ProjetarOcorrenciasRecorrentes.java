@@ -1,5 +1,6 @@
 package com.joaovpg.economize.transacao.application;
 
+import com.joaovpg.economize.categoria.domain.FiltroCategoria;
 import com.joaovpg.economize.recorrencia.SegmentoRecorrencia;
 import com.joaovpg.economize.recorrencia.SegmentoRecorrenciaRepository;
 import com.joaovpg.economize.recorrencia.SupressaoRecorrencia;
@@ -40,22 +41,32 @@ public class ProjetarOcorrenciasRecorrentes {
 
   /** Ocorrências com Data financeira entre {@code inicio} e {@code fim}, inclusive. */
   public List<ResolverOcorrenciasRecorrentes.Resultado> noPeriodo(
-      UUID usuarioId, LocalDate inicio, LocalDate fim, Set<UUID> contaIds, Set<UUID> categoriaIds) {
+      UUID usuarioId,
+      LocalDate inicio,
+      LocalDate fim,
+      Set<UUID> contaIds,
+      FiltroCategoria filtroCategoria) {
     var segmentos =
-        segmentoRepository.consultarProjetaveis(usuarioId, inicio, fim, contaIds, categoriaIds);
+        segmentoRepository.consultarProjetaveis(usuarioId, inicio, fim, contaIds, filtroCategoria);
     var porDataFinanceira =
-        transacaoRepository.consultarRecorrentes(usuarioId, inicio, fim, contaIds, categoriaIds);
-    return projetar(usuarioId, segmentos, porDataFinanceira, inicio, fim, contaIds, categoriaIds);
+        transacaoRepository.consultarRecorrentes(usuarioId, inicio, fim, contaIds, filtroCategoria);
+    return projetar(
+        usuarioId, segmentos, porDataFinanceira, inicio, fim, contaIds, filtroCategoria);
   }
 
-  /** Ocorrências com Data financeira até {@code fim}, sem limite inferior. */
+  /** Ocorrências de qualquer Categoria com Data financeira até {@code fim}, sem limite inferior. */
   public List<ResolverOcorrenciasRecorrentes.Resultado> ate(
-      UUID usuarioId, LocalDate fim, Set<UUID> contaIds, Set<UUID> categoriaIds) {
-    var segmentos =
-        segmentoRepository.consultarProjetaveisAte(usuarioId, fim, contaIds, categoriaIds);
-    var porDataFinanceira =
-        transacaoRepository.consultarRecorrentesAte(usuarioId, fim, contaIds, categoriaIds);
-    return projetar(usuarioId, segmentos, porDataFinanceira, null, fim, contaIds, categoriaIds);
+      UUID usuarioId, LocalDate fim, Set<UUID> contaIds) {
+    var segmentos = segmentoRepository.consultarProjetaveisAte(usuarioId, fim, contaIds);
+    var porDataFinanceira = transacaoRepository.consultarRecorrentesAte(usuarioId, fim, contaIds);
+    return projetar(
+        usuarioId,
+        segmentos,
+        porDataFinanceira,
+        null,
+        fim,
+        contaIds,
+        FiltroCategoria.semRestricao());
   }
 
   /** Resolve as ocorrências a partir dos Segmentos e das Transações já lidos pelos chamadores. */
@@ -66,7 +77,7 @@ public class ProjetarOcorrenciasRecorrentes {
       LocalDate inicio,
       LocalDate fim,
       Set<UUID> contaIds,
-      Set<UUID> categoriaIds) {
+      FiltroCategoria filtroCategoria) {
     var transacoes =
         unirTransacoesRecorrentes(
             porDataFinanceira,
@@ -75,7 +86,7 @@ public class ProjetarOcorrenciasRecorrentes {
     return resolverOcorrencias
         .resolver(segmentos, transacoes, supressoes(segmentos, usuarioId), inicio, fim)
         .stream()
-        .filter(resultado -> atendeFiltros(resultado, contaIds, categoriaIds))
+        .filter(resultado -> atendeFiltros(resultado, contaIds, filtroCategoria))
         .toList();
   }
 
@@ -108,8 +119,8 @@ public class ProjetarOcorrenciasRecorrentes {
   private boolean atendeFiltros(
       ResolverOcorrenciasRecorrentes.Resultado resultado,
       Set<UUID> contaIds,
-      Set<UUID> categoriaIds) {
+      FiltroCategoria filtroCategoria) {
     return (contaIds.isEmpty() || contaIds.contains(resultado.contaId()))
-        && (categoriaIds.isEmpty() || categoriaIds.contains(resultado.categoriaId()));
+        && filtroCategoria.aceita(resultado.categoriaId());
   }
 }
