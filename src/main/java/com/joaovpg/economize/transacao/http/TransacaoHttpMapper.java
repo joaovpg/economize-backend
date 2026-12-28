@@ -9,6 +9,7 @@ import com.joaovpg.economize.transacao.application.AlterarOcorrenciaSerie;
 import com.joaovpg.economize.transacao.application.AlterarTransacao;
 import com.joaovpg.economize.transacao.application.ConsultarTransacoes;
 import com.joaovpg.economize.transacao.application.CriarTransacao;
+import com.joaovpg.economize.transacao.application.SaldoAberturaConta;
 import com.joaovpg.economize.transacao.domain.IdentidadeEdicaoTransacao;
 import com.joaovpg.economize.transacao.http.dto.request.AlterarTransacaoRequest;
 import com.joaovpg.economize.transacao.http.dto.request.ConsultaTransacoesRequest;
@@ -86,8 +87,7 @@ interface TransacaoHttpMapper {
 
   ConsultaTransacoesResponse toResponse(ConsultarTransacoes.Resultado resultado);
 
-  ConsultaTransacoesResponse.SaldoAberturaContaResponse toResponse(
-      ConsultarTransacoes.SaldoAberturaConta saldo);
+  ConsultaTransacoesResponse.SaldoAberturaContaResponse toResponse(SaldoAberturaConta saldo);
 
   @Mapping(target = "chaveItem", expression = "java(item.chaveItem())")
   ConsultaTransacoesResponse.ItemResponse toResponse(ConsultarTransacoes.Item item);

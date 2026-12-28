@@ -4,6 +4,7 @@
 
 - **Usuario**: identidade que possui credencial e e proprietaria dos dados financeiros.
 - **Cadastro de usuario**: criacao autonoma de um Usuario ativo com inicio imediato de uma sessao autenticada.
+- **Token de acesso pessoal**: credencial nomeada, revogavel e com expiracao obrigatoria, criada por um Usuario para que ferramentas externas, como agentes de IA, acessem seus dados financeiros dentro dos escopos concedidos. Nao substitui a sessao autenticada.
 - **Conta financeira**: local ao qual transacoes pertencem e que define moeda e saldo inicial.
 - **Situacao da conta financeira**: disponibilidade operacional de uma Conta financeira, representada por `ATIVA` ou `INATIVA`.
 - **Dados iniciais da conta**: moeda, saldo inicial e data do saldo inicial definidos no cadastro de uma Conta financeira.

@@ -341,6 +341,15 @@ A ordem abaixo e uma prioridade sugerida, nao uma sequencia estrita. Uma capacid
 - Consolidar dados por Conta financeira e Categoria.
 - Exportar dados.
 
+### Consulta por agentes de IA (MCP)
+
+**Depende de:** consultas de Contas financeiras, Categorias, Transacoes e Orcamentos. Nao depende de Relatorios, porque a analise acontece no agente escolhido pelo Usuario.
+
+- Criar, listar e revogar Tokens de acesso pessoal, com expiracao obrigatoria e escopo.
+- Consultar saldos, extrato, resumos e Orcamentos por ferramentas MCP somente leitura.
+- Nao criar, alterar, efetivar ou excluir operacoes financeiras.
+- OAuth, necessario para clientes como o ChatGPT, fica para outra entrega. Ver ADR 0018.
+
 ### Analises financeiras assistidas por IA
 
 **Depende de:** Relatorios.
