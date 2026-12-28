@@ -18,6 +18,7 @@
         <surefire-plugin.version>3.5.6</surefire-plugin.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
         <ical4j.version>4.3.0</ical4j.version>
+        <quarkus-mcp-server.version>2.0.5</quarkus-mcp-server.version>
         <spotless.version>3.9.0</spotless.version>
         <google-java-format.version>1.35.0</google-java-format.version>
     </properties>
@@ -53,6 +54,11 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-rest</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkiverse.mcp</groupId>
+            <artifactId>quarkus-mcp-server-http</artifactId>
+            <version>${quarkus-mcp-server.version}</version>
         </dependency>
         <dependency>
             <groupId>io.quarkiverse.httpproblem</groupId>
@@ -132,6 +138,12 @@
         <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-arc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.quarkiverse.mcp</groupId>
+            <artifactId>quarkus-mcp-server-test</artifactId>
+            <version>${quarkus-mcp-server.version}</version>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>io.quarkus</groupId>

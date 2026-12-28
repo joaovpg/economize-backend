@@ -20,6 +20,7 @@ O repositório contém:
 - consulta mensal unificada de Transações com filtros, impactos assinados, itens de saldo inicial e Saldo de abertura por Conta financeira, com consolidado;
 - criação, alteração, efetivação, replanejamento e exclusão atômica de Transferências simples, sem Categoria e exibidas por seus dois lados na consulta unificada;
 - orçamentos por Categoria e período, com cadastro, edição, exclusão, consumo do período de referência (realizado e planejado) e histórico de períodos anteriores, sempre calculados a partir das Transações;
+- servidor MCP somente leitura em `/mcp`, autenticado por Token de acesso pessoal, para agentes de IA consultarem saldos, extrato, resumos e orçamentos;
 - infraestrutura REST e OpenAPI configurada, além de dependências planejadas para mapeamentos, integrações e métricas.
 - erros HTTP padronizados como `application/problem+json` segundo a RFC 9457, com tipos `urn:economize:problem:<codigo>` e detalhes de validação em `errors`.
 
@@ -38,6 +39,7 @@ Cada registro financeiro pertence a um único usuário. O domínio atual é divi
 | `transacao` | Receitas, despesas e lados de transferências |
 | `transferencia` | Operação que vincula uma saída e uma entrada |
 | `orcamento` | Limites de gasto por Categoria em períodos, com consumo derivado das Transações |
+| `tokenacesso` | Tokens de acesso pessoal que autenticam agentes de IA no MCP |
 
 As regras, convenções físicas e limitações desta entrega estão em [`docs/modelo-financeiro.md`](docs/modelo-financeiro.md).
 
@@ -220,6 +222,31 @@ A CI executa os testes e a verificação de formatação em pull requests para `
 ```
 
 Os testes permanecem isolados do banco local. Eles dependem de um runtime de contêiner disponível para o Quarkus Dev Services iniciar um PostgreSQL temporário.
+
+## Conectar um agente de IA (MCP)
+
+O endpoint `/mcp` permite que um agente analise seus dados financeiros sem exportar relatórios. As ferramentas são somente leitura e a autenticação usa um Token de acesso pessoal (ver [ADR 0018](docs/adr/0018-mcp-autenticado-por-token-de-acesso-pessoal.md)).
+
+> [!WARNING]
+> Os dados consultados são enviados ao provedor do agente que você conectar.
+
+1. Com a sessão iniciada (por exemplo, pelo Swagger UI), crie o token em `POST /api/tokens-acesso`. O valor de `token` aparece somente nessa resposta:
+
+   ```json
+   { "nome": "Claude", "senha": "<sua senha>", "diasValidade": 90 }
+   ```
+
+2. Configure o agente com a URL `https://<host>/mcp` e o header `Authorization: Bearer <token>`. No Claude Code:
+
+   ```shell
+   claude mcp add --transport http economize https://<host>/mcp --header "Authorization: Bearer <token>"
+   ```
+
+   No Claude (web ou desktop), adicione um conector personalizado com a mesma URL e o mesmo header. A URL precisa ser pública. Clientes que só aceitam OAuth, como o ChatGPT, não são suportados.
+
+3. Pergunte, por exemplo, "quanto gastei por categoria nos últimos três meses?".
+
+`GET /api/tokens-acesso` lista os tokens e `DELETE /api/tokens-acesso/{tokenId}` revoga um deles imediatamente. Cada token aceita 60 chamadas por minuto, valor ajustável por `MCP_LIMITE_CHAMADAS_POR_MINUTO`; se não quiser alterá-lo, não declare a variável, pois um valor vazio impede a inicialização.
 
 ## Erros HTTP
 

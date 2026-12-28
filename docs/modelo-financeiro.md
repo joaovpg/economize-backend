@@ -16,6 +16,8 @@ O MVP registra e cataloga movimentacoes financeiras pessoais. Cada registro fina
 | `TB008_SUPRESSAO_RECORRENCIA` | Supressao de recorrencia | Ausencia intencional de uma ocorrencia virtual |
 | `TB009_ORCAMENTO` | Orcamento | Definicao do limite, quantidade de meses por periodo, mes inicial e nome |
 | `TB010_ORCAMENTO_CATEGORIA` | Associacao de Orcamento | Categorias selecionadas por um Orcamento, sempre do mesmo Usuario |
+| `TB011_TOKEN_ACESSO` | Token de acesso pessoal | Hash da credencial, expiracao, revogacao e ultimo uso; nunca o segredo |
+| `TB012_TOKEN_ACESSO_ESCOPO` | Escopo do token | Escopos concedidos a um Token de acesso pessoal |
 
 ## Convencoes fisicas
 

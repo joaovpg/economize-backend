@@ -23,23 +23,19 @@ import com.joaovpg.economize.usuario.UsuarioRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
 @ApplicationScoped
 public class ConsultarTransacoes {
-  private static final int ESCALA_MONETARIA = 4;
   private static final int MAXIMO_MESES = 12;
 
   private final UsuarioRepository usuarioRepository;
@@ -48,6 +44,7 @@ public class ConsultarTransacoes {
   private final TransacaoRepository transacaoRepository;
   private final TransferenciaRepository transferenciaRepository;
   private final ProjetarOcorrenciasRecorrentes projetarOcorrencias;
+  private final ApurarSaldosConta apurarSaldos;
 
   public ConsultarTransacoes(
       UsuarioRepository usuarioRepository,
@@ -55,13 +52,15 @@ public class ConsultarTransacoes {
       CategoriaRepository categoriaRepository,
       TransacaoRepository transacaoRepository,
       TransferenciaRepository transferenciaRepository,
-      ProjetarOcorrenciasRecorrentes projetarOcorrencias) {
+      ProjetarOcorrenciasRecorrentes projetarOcorrencias,
+      ApurarSaldosConta apurarSaldos) {
     this.usuarioRepository = usuarioRepository;
     this.contaRepository = contaRepository;
     this.categoriaRepository = categoriaRepository;
     this.transacaoRepository = transacaoRepository;
     this.transferenciaRepository = transferenciaRepository;
     this.projetarOcorrencias = projetarOcorrencias;
+    this.apurarSaldos = apurarSaldos;
   }
 
   @Transactional(Transactional.TxType.SUPPORTS)
@@ -119,7 +118,7 @@ public class ConsultarTransacoes {
             : List.<Transferencia>of();
 
     var saldosAberturaPorConta =
-        calcularSaldosAbertura(comando.usuarioId(), contas, contaIds, periodo.dataSaldoAbertura());
+        apurarSaldos.ate(comando.usuarioId(), contas, contaIds, periodo.dataSaldoAbertura());
 
     var itens = new ArrayList<Item>();
     transacoes.stream().map(ConsultarTransacoes::itemTransacaoSimples).forEach(itens::add);
@@ -185,38 +184,9 @@ public class ConsultarTransacoes {
     return new Resultado(
         periodo.inicio(),
         periodo.fim(),
-        monetario(
-            saldosAberturaPorConta.stream()
-                .map(SaldoAberturaConta::saldoAbertura)
-                .reduce(BigDecimal.ZERO, BigDecimal::add)),
+        apurarSaldos.total(saldosAberturaPorConta),
         saldosAberturaPorConta,
         List.copyOf(itens));
-  }
-
-  /** Saldo de cada conta na data de corte, sem considerar filtros de categoria ou transferência. */
-  private List<SaldoAberturaConta> calcularSaldosAbertura(
-      UUID usuarioId, List<ContaFinanceira> contas, Set<UUID> contaIds, LocalDate corte) {
-    var impactos =
-        new HashMap<>(
-            transacaoRepository.somarImpactoSimplesPorContaAte(usuarioId, corte, contaIds));
-    transferenciaRepository
-        .somarImpactoPorContaAte(usuarioId, corte, contaIds)
-        .forEach((contaId, valor) -> impactos.merge(contaId, valor, BigDecimal::add));
-    projetarOcorrencias
-        .ate(usuarioId, corte, contaIds)
-        .forEach(
-            ocorrencia ->
-                impactos.merge(ocorrencia.contaId(), ocorrencia.valor(), BigDecimal::add));
-
-    return contas.stream().map(conta -> saldoAbertura(conta, impactos, corte)).toList();
-  }
-
-  private SaldoAberturaConta saldoAbertura(
-      ContaFinanceira conta, Map<UUID, BigDecimal> impactos, LocalDate corte) {
-    var saldoInicial =
-        conta.getDataSaldoInicial().isAfter(corte) ? BigDecimal.ZERO : conta.getSaldoInicial();
-    var impacto = impactos.getOrDefault(conta.getId(), BigDecimal.ZERO);
-    return new SaldoAberturaConta(conta.getId(), monetario(saldoInicial.add(impacto)));
   }
 
   private Set<UUID> comDescendentes(UUID usuarioId, Set<UUID> categoriaIds) {
@@ -385,10 +355,6 @@ public class ConsultarTransacoes {
     return valores == null ? Set.of() : new LinkedHashSet<>(valores);
   }
 
-  private BigDecimal monetario(BigDecimal valor) {
-    return valor.setScale(ESCALA_MONETARIA, RoundingMode.UNNECESSARY);
-  }
-
   private RecursoNaoEncontradoException recursoNaoEncontrado() {
     return new RecursoNaoEncontradoException("RECURSO_NAO_ENCONTRADO", "Recurso nao encontrado");
   }
@@ -422,8 +388,6 @@ public class ConsultarTransacoes {
       BigDecimal saldoAbertura,
       List<SaldoAberturaConta> saldosAberturaPorConta,
       List<Item> itens) {}
-
-  public record SaldoAberturaConta(UUID contaId, BigDecimal saldoAbertura) {}
 
   /**
    * Item do extrato. Campos de série ficam em {@code serie} e {@code repeticao}; campos de edição

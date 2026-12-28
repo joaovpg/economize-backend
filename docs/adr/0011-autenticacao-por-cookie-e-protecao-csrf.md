@@ -2,7 +2,7 @@
 
 ## Status
 
-Aceita
+Aceita. Complementada pela ADR 0018, que autentica `/mcp` por Token de acesso pessoal.
 
 ## Contexto
 

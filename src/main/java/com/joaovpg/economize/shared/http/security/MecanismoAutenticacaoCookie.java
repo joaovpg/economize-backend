@@ -34,6 +34,11 @@ public class MecanismoAutenticacaoCookie implements HttpAuthenticationMechanism 
   @Override
   public Uni<SecurityIdentity> authenticate(
       RoutingContext context, IdentityProviderManager identityProviderManager) {
+    if (RotasMcp.ehRotaMcp(context.normalizedPath())) {
+      // /mcp so aceita Token de acesso pessoal: a sessao por cookie e o header Authorization ficam
+      // intactos.
+      return Uni.createFrom().nullItem();
+    }
     var cookie = context.request().getCookie(CookiesAutenticacao.TOKEN_COOKIE);
     var authorization = context.request().getHeader("Authorization");
     if (cookie == null
